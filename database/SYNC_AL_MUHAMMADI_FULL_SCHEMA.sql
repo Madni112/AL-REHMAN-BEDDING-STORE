@@ -721,7 +721,7 @@ VALUES
     ('uzair', 'Uzair Jibran Cloth', 'admin@uzairjibrancloth.com'),
     ('bashir', 'NHT ENTERPRISE - Master', 'admin@nhtenterprise.com'),
     ('demo', 'Xenith ERP Demo', 'demo@xenitherp.com')
-ON CONFLICT (slug) DO NOTHING;
+ON CONFLICT DO NOTHING;
 
 INSERT INTO public.companies (tenant_id, name, address, phone)
 VALUES
@@ -906,7 +906,7 @@ VALUES
   ('3010-001', '3010-001', 'Owner Capital', 'Owner Capital', '3. EQUITY', 'Capital & Equity', 'Capital', 'Credit', 0.00, 'Initial capital & business investment by owner'),
   ('3010-002', '3010-002', 'Owner Drawings', 'Owner Drawings', '3. EQUITY', 'Capital & Equity', 'Capital', 'Debit', 0.00, 'Personal cash withdrawals by owner'),
   ('5020-001', '5020-001', 'Shop Expenses', 'Shop Expenses', '5. EXPENSES', 'Indirect Expenses', 'General Expenses', 'Debit', 0.00, 'Daily shop expenses (rent, electricity, tea, staff, cleaning)')
-ON CONFLICT (account_code) DO NOTHING;
+ON CONFLICT DO NOTHING;
 
 -- Notify PostgREST to reload schema cache
 NOTIFY pgrst, 'reload schema';

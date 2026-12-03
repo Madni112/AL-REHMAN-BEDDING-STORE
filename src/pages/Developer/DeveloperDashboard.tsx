@@ -821,7 +821,7 @@ const DeveloperDashboard: React.FC = () => {
       const roleModules = ROLE_PRESETS[assignLoginRole]?.modules || ROLE_PRESETS['Salesman'].modules;
 
       const secondaryAuthClient = createClient(
-        import.meta.env.VITE_SUPABASE_URL || 'https://niwzgfouutangmdskqql.supabase.co',
+        import.meta.env.VITE_SUPABASE_URL || 'https://fpeageeurvdjnvfyvdvb.supabase.co',
         import.meta.env.VITE_SUPABASE_ANON_KEY || 'sb_publishable_2xSHcWIOC9vRjSxv-QtjOA_AbHygGKl',
         { auth: { persistSession: false, autoRefreshToken: false } }
       );
@@ -1126,7 +1126,7 @@ const DeveloperDashboard: React.FC = () => {
     try {
       setPwUpdating(true);
       const secondaryAuthClient = createClient(
-        import.meta.env.VITE_SUPABASE_URL || 'https://niwzgfouutangmdskqql.supabase.co',
+        import.meta.env.VITE_SUPABASE_URL || 'https://fpeageeurvdjnvfyvdvb.supabase.co',
         import.meta.env.VITE_SUPABASE_ANON_KEY || 'sb_publishable_2xSHcWIOC9vRjSxv-QtjOA_AbHygGKl',
         { auth: { persistSession: false, autoRefreshToken: false } }
       );
@@ -1281,7 +1281,7 @@ const DeveloperDashboard: React.FC = () => {
       // 1. Create User in Supabase Auth with allowed modules and role
       // Create a secondary client so we don't log out the active session
       const secondaryAuthClient = createClient(
-        import.meta.env.VITE_SUPABASE_URL || 'https://niwzgfouutangmdskqql.supabase.co',
+        import.meta.env.VITE_SUPABASE_URL || 'https://fpeageeurvdjnvfyvdvb.supabase.co',
         import.meta.env.VITE_SUPABASE_ANON_KEY || 'sb_publishable_2xSHcWIOC9vRjSxv-QtjOA_AbHygGKl',
         { auth: { persistSession: false, autoRefreshToken: false } }
       );
