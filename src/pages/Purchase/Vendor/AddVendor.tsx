@@ -498,7 +498,7 @@ const AddVendor = () => {
                     name="vendorName"
                     onChange={handleChange}
                     value={values.vendorName}
-                    placeholder="e.g. Master Tiles & Ceramics / Kohinoor Textile Mills / Sonex Sanitary"
+                    placeholder="e.g. Al-Karam Textile Mills / Nishat Linen / Gul Ahmed"
                     className={`w-full rounded-xl border bg-slate-50/50 dark:bg-boxdark text-slate-900 dark:text-white px-4 py-3 text-xs font-semibold outline-none transition focus:bg-white dark:focus:bg-boxdark focus:ring-2 focus:ring-primary/20 ${
                       touched.vendorName && errors.vendorName 
                         ? 'border-red-500 focus:border-red-500' 

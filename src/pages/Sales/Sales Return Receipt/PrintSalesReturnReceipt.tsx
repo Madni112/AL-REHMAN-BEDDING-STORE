@@ -153,7 +153,7 @@ const PrintSalesReturnReceipt: React.FC = () => {
               {businessName || brand.fullName}
             </h1>
             <p className="text-xs text-slate-500 font-semibold mt-1">
-              Wholesale Ceramic Tiles, Sanitary Ware & Building Materials
+              Wholesale Bedding, Home Textiles & Linen
             </p>
             <p className="text-xs text-slate-500 font-medium">
               National Highway / Main Warehouse, Hyderabad, Sindh

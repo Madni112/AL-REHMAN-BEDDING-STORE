@@ -213,7 +213,7 @@ const PrintPurchaseReceipt: React.FC = () => {
               <span className="w-8 h-8 rounded-lg bg-emerald-700 text-white font-black flex items-center justify-center text-base shadow-sm">Z</span>
               <h2 className="text-2xl sm:text-3xl font-black tracking-tight text-slate-950 uppercase">ZOAIB ALI & COMPANY</h2>
             </div>
-            <p className="text-[11px] font-bold text-slate-500 uppercase tracking-wider mt-1">Wholesale Tile & Sanitary Procurement Hub</p>
+            <p className="text-[11px] font-bold text-slate-500 uppercase tracking-wider mt-1">Wholesale Bedding & Textile Procurement Hub</p>
             <div className="flex flex-wrap items-center gap-4 text-xs text-slate-600 mt-2 font-medium">
               <span className="flex items-center gap-1.5"><FiMapPin className="text-emerald-700" size={13} /> Main Showroom & Warehouse Yard, Pakistan</span>
               <span className="flex items-center gap-1.5"><FiPhone className="text-emerald-700" size={13} /> Hotline: 0312-8039911</span>

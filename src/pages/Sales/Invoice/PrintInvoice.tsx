@@ -423,7 +423,7 @@ const PrintInvoice = () => {
               </h1>
             </div>
             <p className="text-[11px] font-semibold text-slate-500 tracking-wider uppercase mt-0.5">
-              Tiles, Sanitary Ware & Building Material Specialists
+              Bedding, Home Textiles & Linen Specialists
             </p>
             <div className="flex items-center gap-4 text-[11px] text-slate-600 mt-2 font-medium">
               <span className="flex items-center gap-1"><FiMapPin size={12} className="text-emerald-600" /> {brand.address}</span>

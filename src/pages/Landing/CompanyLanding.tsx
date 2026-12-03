@@ -79,7 +79,7 @@ const CompanyLanding: React.FC = () => {
                 
               </div>
               <p className="text-[9px] text-slate-500 dark:text-slate-400 font-mono tracking-wider uppercase font-semibold">
-                Tile Emporium & Sanitary Wholesale ERP System
+                Bedding, Textile & Home Linen Wholesale ERP System
               </p>
             </div>
           </div>
@@ -141,12 +141,12 @@ const CompanyLanding: React.FC = () => {
 
             {/* H1 Headline */}
             <h1 className="text-3xl sm:text-5xl lg:text-[46px] font-black tracking-tight text-slate-950 dark:text-white leading-[1.15]">
-              The Operating System for Modern Tile & Sanitary Enterprise.
+              The Operating System for Modern Bedding & Textile Enterprise.
             </h1>
 
             {/* Subtitle Details */}
             <p className="text-slate-600 dark:text-slate-400 text-sm sm:text-base leading-relaxed max-w-xl">
-              Consolidate high-volume tile distribution, box & piece inventory with sqm conversions, computerized wholesale billing, and customer credit ledgers into a single, synchronized source of truth.
+              Consolidate high-volume bedding distribution, multi-unit & piece inventory, computerized wholesale billing, and customer credit ledgers into a single, synchronized source of truth.
             </p>
 
             {/* Dual Button Group (High-contrast: White on dark theme, Black on light theme) */}
@@ -294,7 +294,7 @@ const CompanyLanding: React.FC = () => {
                     <span className="w-2 h-2 rounded-full bg-rose-500/80" />
                     <span className="w-2 h-2 rounded-full bg-amber-500/80" />
                     <span className="w-2 h-2 rounded-full bg-emerald-500/80" />
-                    <span className="ml-1 text-slate-300 font-bold">AM_DAEMON</span>
+                    <span className="ml-1 text-slate-300 font-bold">ARB_DAEMON</span>
                   </div>
                   <span className="text-emerald-400 font-bold flex items-center gap-1">
                     <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping" /> ACTIVE
@@ -354,11 +354,11 @@ const CompanyLanding: React.FC = () => {
         </div>
 
         <h2 className="text-2xl sm:text-4xl font-black tracking-tight text-slate-950 dark:text-white max-w-3xl mx-auto">
-          Built for High-Velocity Tile & Building Material Distribution
+          Built for High-Velocity Bedding & Home Textile Distribution
         </h2>
         
         <p className="text-slate-600 dark:text-slate-400 text-sm sm:text-base max-w-2xl mx-auto mt-3">
-          Designed specifically for tile emporiums, ceramic wholesalers, and retail showrooms requiring uncompromising audit accuracy and zero operational latency.
+          Designed specifically for bedding stores, textile wholesalers, and retail showrooms requiring uncompromising audit accuracy and zero operational latency.
         </p>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6 pt-12 text-left">
@@ -372,7 +372,7 @@ const CompanyLanding: React.FC = () => {
               <span className="text-[10px] font-mono uppercase font-bold text-emerald-600 dark:text-emerald-400 tracking-wider">
                 Module 01 • Billing Core
               </span>
-              <h3 className="text-lg font-bold text-slate-900 dark:text-white">Smart Tile Invoicing</h3>
+              <h3 className="text-lg font-bold text-slate-900 dark:text-white">Smart Wholesale Invoicing</h3>
               <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
                 Automated sales bills with instant box and loose piece calculations, square metre rates, customer discounts, and integrated delivery challan gate passes.
               </p>
@@ -385,7 +385,7 @@ const CompanyLanding: React.FC = () => {
             </div>
           </div>
 
-          {/* Card 2: Tile & Sanitary Inventory */}
+          {/* Card 2: Bedding & Textile Inventory */}
           <div className="bg-white dark:bg-[#0B101D]/80 border border-slate-200 dark:border-slate-800 hover:border-teal-500/50 rounded-2xl p-6 sm:p-7 shadow-lg dark:shadow-xl hover:-translate-y-1 transition duration-300 flex flex-col justify-between group">
             <div className="space-y-4">
               <div className="w-12 h-12 rounded-xl bg-teal-50 dark:bg-teal-500/10 text-teal-600 dark:text-teal-400 border border-teal-200 dark:border-teal-500/25 flex items-center justify-center text-2xl group-hover:scale-110 transition-transform">
@@ -394,9 +394,9 @@ const CompanyLanding: React.FC = () => {
               <span className="text-[10px] font-mono uppercase font-bold text-teal-600 dark:text-teal-400 tracking-wider">
                 Module 02 • Stock Lifecycle
               </span>
-              <h3 className="text-lg font-bold text-slate-900 dark:text-white">Tiles & Ceramic Inventory</h3>
+              <h3 className="text-lg font-bold text-slate-900 dark:text-white">Bedding & Textile Inventory</h3>
               <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
-                Detailed Box and Pieces tracking with Sqm conversion across Showroom, Main Warehouse, and Godowns. Inter-location transfer orders with holding gatepass queue.
+                Detailed Pack, Set, and Pieces tracking across Showroom, Main Warehouse, and Godowns. Inter-location transfer orders with holding gatepass queue.
               </p>
             </div>
 
@@ -449,7 +449,7 @@ const CompanyLanding: React.FC = () => {
                 Abdul Sattar — NHT ENTERPRISES
               </div>
               <p className="text-slate-600 dark:text-slate-400 text-xs sm:text-sm leading-relaxed">
-                Developed and maintained natively by <strong className="text-slate-900 dark:text-white font-semibold">Abdul Sattar</strong>. Specialized in bespoke tile & sanitary ERP solutions, high-velocity wholesale invoicing, multi-warehouse tile inventory with box & piece tracking, and encrypted double-entry financial engines.
+                Developed and maintained natively by <strong className="text-slate-900 dark:text-white font-semibold">Abdul Sattar</strong>. Specialized in bespoke bedding & textile ERP solutions, high-velocity wholesale invoicing, multi-warehouse inventory tracking, and encrypted double-entry financial engines.
               </p>
               
               {/* Stat Callouts matching Stitch mockup */}
@@ -619,11 +619,11 @@ const CompanyLanding: React.FC = () => {
           </div>
 
           <h2 className="text-2xl sm:text-4xl font-black tracking-tight text-slate-950 dark:text-white max-w-2xl mx-auto">
-            Ready to streamline your tile & sanitary wholesale & retail operations?
+            Ready to streamline your bedding & textile wholesale & retail operations?
           </h2>
 
           <p className="text-slate-600 dark:text-slate-400 text-xs sm:text-sm max-w-xl mx-auto mt-3 leading-relaxed">
-            Consolidate your tile & ceramic inventory, wholesale customer bills, delivery challans, and accounting ledgers into a secure, computerized ERP designed for rapid commercial growth.
+            Consolidate your bedding & textile inventory, wholesale customer bills, delivery challans, and accounting ledgers into a secure, computerized ERP designed for rapid commercial growth.
           </p>
 
           {/* High-contrast CTA buttons: White on dark theme, Black on light theme */}

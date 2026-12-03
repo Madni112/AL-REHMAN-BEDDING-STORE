@@ -266,7 +266,7 @@ const PrintQuotation: React.FC = () => {
               </h1>
             </div>
             <p className="text-xs text-slate-600 font-semibold mt-1">
-              Premium Tiles, Sanitary Ware, Porcelain & Construction Finishes
+              Premium Bedding, Home Textiles & Linen Specialists
             </p>
             <p className="text-[11px] text-slate-500 mt-0.5">
               Showroom & Main Display: Hyderabad / Karachi, Pakistan | Phone: +92 300 0000000
