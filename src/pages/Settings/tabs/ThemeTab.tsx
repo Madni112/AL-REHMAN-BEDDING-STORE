@@ -1672,7 +1672,7 @@ export const ThemeTab: React.FC<ThemeTabProps> = ({ isRTL = false }) => {
                                   <div className="flex items-center gap-2">
                                     <span className={`text-xs font-mono font-bold px-3 py-1 rounded-full uppercase tracking-wider ${
                                       masterThemePreset === 'nht-1'
-                                        ? 'bg-cyan-100 dark:bg-cyan-950/80 text-cyan-800 dark:text-cyan-200 border border-cyan-300 dark:border-cyan-800'
+                                        ? 'bg-indigo-100 dark:bg-indigo-950/80 text-indigo-800 dark:text-indigo-200 border border-indigo-300 dark:border-indigo-800'
                                         : masterThemePreset === 'nht-2'
                                         ? 'bg-rose-100 dark:bg-rose-950/80 text-rose-900 dark:text-rose-200 border border-rose-300 dark:border-rose-800'
                                         : 'bg-amber-100 dark:bg-amber-950/80 text-amber-800 dark:text-amber-200 border border-amber-300 dark:border-amber-800'
@@ -1689,20 +1689,20 @@ export const ThemeTab: React.FC<ThemeTabProps> = ({ isRTL = false }) => {
                                     onClick={() => handleApplyMasterPreset('nht-1')}
                                     className={`group relative rounded-2xl border-2 transition-all duration-200 cursor-pointer p-4 flex flex-col justify-between overflow-hidden shadow-sm hover:shadow-md ${
                                       masterThemePreset === 'nht-1'
-                                        ? 'border-cyan-500 bg-cyan-50/40 dark:bg-cyan-950/20 ring-2 ring-cyan-500/20'
-                                        : 'border-slate-200 dark:border-slate-800 hover:border-cyan-300 dark:hover:border-cyan-800 bg-white dark:bg-slate-900/60'
+                                        ? 'border-indigo-500 bg-indigo-50/40 dark:bg-indigo-950/20 ring-2 ring-indigo-500/20'
+                                        : 'border-slate-200 dark:border-slate-800 hover:border-indigo-300 dark:hover:border-indigo-800 bg-white dark:bg-slate-900/60'
                                     }`}
                                   >
                                     <div>
                                       {/* Header row */}
                                       <div className="flex items-center justify-between mb-3">
                                         <div className="flex items-center gap-2">
-                                          <span className="w-3 h-3 rounded-full bg-cyan-400 shadow-xs" />
+                                          <span className="w-3 h-3 rounded-full bg-indigo-400 shadow-xs" />
                                           <h5 className="text-sm font-bold text-slate-900 dark:text-white">
                                             NHT Theme 1
                                           </h5>
                                         </div>
-                                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-cyan-100 dark:bg-cyan-950 text-cyan-700 dark:text-cyan-300 border border-cyan-200 dark:border-cyan-800 uppercase tracking-wider">
+                                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-indigo-100 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 uppercase tracking-wider">
                                           Modern Floating
                                         </span>
                                       </div>
@@ -1723,11 +1723,11 @@ export const ThemeTab: React.FC<ThemeTabProps> = ({ isRTL = false }) => {
                                             <div className="space-y-1.5">
                                               {/* Brand Pill */}
                                               <div className="flex items-center gap-1.5 pb-1 border-b border-slate-700/60">
-                                                <div className="w-3.5 h-3.5 rounded-md bg-cyan-500 shadow-xs shrink-0" />
+                                                <div className="w-3.5 h-3.5 rounded-md bg-indigo-500 shadow-xs shrink-0" />
                                                 <div className="w-8 h-1.5 rounded bg-slate-600" />
                                               </div>
-                                              {/* Active item (Cyan Pill) */}
-                                              <div className="w-full h-3 rounded-md bg-cyan-500/90 flex items-center px-1 gap-1">
+                                              {/* Active item (Indigo Pill) */}
+                                              <div className="w-full h-3 rounded-md bg-indigo-500/90 flex items-center px-1 gap-1">
                                                 <div className="w-1.5 h-1.5 rounded-full bg-white" />
                                                 <div className="w-6 h-1 rounded bg-white/90" />
                                               </div>
@@ -1753,10 +1753,10 @@ export const ThemeTab: React.FC<ThemeTabProps> = ({ isRTL = false }) => {
                                             {/* Floating Navbar */}
                                             <div className="h-5 rounded-lg bg-slate-800/80 border border-slate-700/60 flex items-center justify-between px-2">
                                               <div className="flex items-center gap-1.5">
-                                                <div className="w-2 h-2 rounded bg-cyan-400" />
+                                                <div className="w-2 h-2 rounded bg-indigo-400" />
                                                 <div className="w-12 h-1.5 rounded bg-slate-600" />
                                               </div>
-                                              <div className="w-8 h-2 rounded-full bg-cyan-500/80" />
+                                              <div className="w-8 h-2 rounded-full bg-indigo-500/80" />
                                             </div>
 
                                             {/* Content cards */}
@@ -1764,7 +1764,7 @@ export const ThemeTab: React.FC<ThemeTabProps> = ({ isRTL = false }) => {
                                               <div className="grid grid-cols-2 gap-1.5">
                                                 <div className="p-1.5 rounded-md bg-slate-800 border border-slate-700/60 space-y-1">
                                                   <div className="w-6 h-1 rounded bg-slate-500" />
-                                                  <div className="w-10 h-2 rounded bg-cyan-400 font-bold" />
+                                                  <div className="w-10 h-2 rounded bg-indigo-400 font-bold" />
                                                 </div>
                                                 <div className="p-1.5 rounded-md bg-slate-800 border border-slate-700/60 space-y-1">
                                                   <div className="w-6 h-1 rounded bg-slate-500" />
@@ -1772,7 +1772,7 @@ export const ThemeTab: React.FC<ThemeTabProps> = ({ isRTL = false }) => {
                                                 </div>
                                               </div>
                                               <div className="h-6 rounded bg-slate-800/90 border border-slate-700/50 p-1 flex items-center gap-1">
-                                                <div className="w-4 h-1 rounded bg-cyan-400" />
+                                                <div className="w-4 h-1 rounded bg-indigo-400" />
                                                 <div className="w-14 h-1 rounded bg-slate-600" />
                                               </div>
                                             </div>
@@ -1781,7 +1781,7 @@ export const ThemeTab: React.FC<ThemeTabProps> = ({ isRTL = false }) => {
                                       </div>
 
                                       <p className="text-xs text-slate-600 dark:text-slate-400 line-clamp-2">
-                                        Modern floating architecture with rounded detached sidebar cards, top floating bar, and dynamic cyan theme accent.
+                                        Modern floating architecture with rounded detached sidebar cards, top floating bar, and royal indigo theme accent.
                                       </p>
                                     </div>
 
@@ -1798,7 +1798,7 @@ export const ThemeTab: React.FC<ThemeTabProps> = ({ isRTL = false }) => {
                                         }}
                                         className={`px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${
                                           masterThemePreset === 'nht-1'
-                                            ? 'bg-cyan-500 text-white shadow-xs'
+                                            ? 'bg-indigo-500 text-white shadow-xs'
                                             : 'bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300'
                                         }`}
                                       >
