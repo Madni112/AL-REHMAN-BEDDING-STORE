@@ -454,7 +454,7 @@ export const ThemeTab: React.FC<ThemeTabProps> = ({ isRTL = false }) => {
     if (sLayout === 'classic' && nLayout === 'classic' && (accent === '#800020' || sTheme === 'charcoal' || customBg === '#1A1A1A')) {
       return 'nht-2';
     }
-    if (sLayout === 'floating' && nLayout === 'floating' && (accent === '#06B6D4' || !customBg)) {
+    if (sLayout === 'floating' && nLayout === 'floating' && (accent === '#4F46E5' || !customBg)) {
       return 'nht-1';
     }
     return 'custom';
@@ -487,10 +487,10 @@ export const ThemeTab: React.FC<ThemeTabProps> = ({ isRTL = false }) => {
       setFooterDesignMode('theme-1');
 
       // 3. Cyber Teal / Cyan Theme 1 Accents
-      applyAccentColor('#06B6D4');
-      setSelectedAccentColor('#06B6D4');
-      setAppliedAccentColor('#06B6D4');
-      setCustomAccentHex('06B6D4');
+      applyAccentColor('#4F46E5');
+      setSelectedAccentColor('#4F46E5');
+      setAppliedAccentColor('#4F46E5');
+      setCustomAccentHex('4F46E5');
 
       setSidebarThemeMode('dark');
       setSidebarThemeModeState('dark');
