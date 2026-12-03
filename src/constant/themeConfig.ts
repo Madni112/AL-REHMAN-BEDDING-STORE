@@ -285,7 +285,7 @@ export function getMasterThemePreset(): MasterThemePreset {
   if (sLayout === 'classic' && (accent === '#800020' || sTheme === 'charcoal' || customBg === '#1A1A1A')) {
     return 'nht-2';
   }
-  if (sLayout === 'floating' && (accent === '#06B6D4' || !customBg)) {
+  if (sLayout === 'floating' && (accent === '#4F46E5' || !customBg)) {
     return 'nht-1';
   }
   return 'custom';
