@@ -21,7 +21,7 @@ export function useSidebarTheme() {
   const [sidebarBehaviorMode, setSidebarBehaviorModeState] = useState<SidebarBehaviorMode>(getSidebarBehaviorMode());
   const [sidebarThemeMode, setSidebarThemeModeState] = useState<SidebarThemeMode>(getSidebarThemeMode());
   const [customSidebarBg, setCustomSidebarBg] = useState<string>(() => {
-    return typeof window !== 'undefined' ? localStorage.getItem('jakwani_sidebar_custom_bg') || '' : '';
+    return typeof window !== 'undefined' ? localStorage.getItem('jakwani_sidebar_custom_bg') || '#0F172A' : '#0F172A';
   });
   const [masterPreset, setMasterPreset] = useState<MasterThemePreset>(() => getMasterThemePreset());
   const [sidebarDesign, setSidebarDesign] = useState<'theme-1' | 'theme-2'>(() => getEffectiveSidebarDesign());
@@ -48,7 +48,7 @@ export function useSidebarTheme() {
   useEffect(() => {
     const updateTheme = () => {
       setSidebarThemeModeState(getSidebarThemeMode());
-      setCustomSidebarBg(localStorage.getItem('jakwani_sidebar_custom_bg') || '');
+      setCustomSidebarBg(localStorage.getItem('jakwani_sidebar_custom_bg') || '#0F172A');
     };
     window.addEventListener('jakwani_sidebar_theme_changed', updateTheme);
     window.addEventListener('jakwani_theme_suite_changed', updateTheme);
