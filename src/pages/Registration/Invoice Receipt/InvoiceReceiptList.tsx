@@ -1,0 +1,259 @@
+import React, { useEffect, useState } from 'react';
+import TablePagination from '../../../components/TablePagination';
+import { useNavigate } from 'react-router-dom';
+import { supabase } from '../../../Context/supabaseClient';
+import { toast } from 'react-hot-toast';
+import Spinner from '../../../ui/Spinner';
+import TableActions from '../../../ui/TableActions';
+import { useAuth } from '../../../Context/Auth';
+import { useLanguage } from '../../../Context/LanguageContext';
+import { recalculateInvoiceSettlementStatus } from '../../../service/financialCalculations';
+
+function InvoiceReceiptList() {
+  const { isRTL } = useLanguage();
+  const { tenantId } = useAuth();
+  const navigate = useNavigate();
+  const [receipts, setReceipts] = useState<any[]>([]);
+
+  const [loading, setLoading] = useState(true);
+  const [searchTerm, setSearchTerm] = useState('');
+  const [pageSize, setPageSize] = useState(10);
+  const [currentPage, setCurrentPage] = useState(1);
+
+  const formatMoney = (val: number | string | undefined | null): string => {
+    const num = Number(val) || 0;
+    if (Number.isInteger(num)) {
+      return num.toLocaleString('en-US');
+    }
+    return num.toLocaleString('en-US', {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2
+    });
+  };
+
+  useEffect(() => {
+    fetchInvoiceReceiptHistories();
+  }, []);
+
+  const fetchInvoiceReceiptHistories = async () => {
+    try {
+      setLoading(true);
+      const { data, error } = await supabase
+        .from('financial_vouchers')
+        .select('*')
+        .or('voucher_type.eq.Cash Receipt Voucher,voucher_type.eq.Bank Receipt Voucher,voucher_type.eq.Cash & Bank Receipt Voucher,voucher_type.eq.Customer Receive Voucher,voucher_no.ilike.CRV-%')
+        .order('created_at', { ascending: false });
+
+      if (error) throw error;
+      const salesReceiptsOnly = (data || []).filter((r: any) => {
+        const source = r.metadata?.moduleSource || '';
+        if (source === 'purchase_return_receipt' || source === 'purchase_receipt' || source === 'sales_return_receipt') {
+          return false;
+        }
+        return !!r.customer_name || !!r.customerName || !r.party_name;
+      });
+      setReceipts(salesReceiptsOnly);
+    } catch (err: any) {
+      toast.error('Failed to load receipts data: ' + err.message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleDeleteReceipt = async (id: number | string) => {
+    if (!window.confirm('Are you certain you want to remove this invoice receipt record from the general ledger entries?')) return;
+
+    try {
+      setLoading(true);
+      // 1. Fetch voucher details before deleting to resolve linked invoice
+      const { data: voucherToDelete } = await supabase
+        .from('financial_vouchers')
+        .select('original_invoice_no')
+        .eq('id', id)
+        .maybeSingle();
+
+      const { error } = await supabase
+        .from('financial_vouchers')
+        .delete()
+        .eq('id', id);
+
+      if (error) throw error;
+
+      // 2. Synchronously recalculate parent sales invoice receipt_status
+      if (voucherToDelete?.original_invoice_no) {
+        await recalculateInvoiceSettlementStatus(voucherToDelete.original_invoice_no);
+      }
+
+      toast.success('Invoice receipt record wiped cleanly.');
+      fetchInvoiceReceiptHistories();
+    } catch (err: any) {
+      toast.error(err.message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+
+  const filteredReceipts = receipts.filter((r) =>
+    r.voucher_no?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+    r.customer_name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+    r.original_invoice_no?.toString().includes(searchTerm)
+  );
+
+  const totalEntries = filteredReceipts.length;
+  const totalPages = Math.ceil(totalEntries / pageSize);
+  const startIndex = totalEntries === 0 ? 0 : (currentPage - 1) * pageSize;
+  const endIndex = Math.min(startIndex + pageSize, totalEntries);
+  const paginatedReceipts = filteredReceipts.slice(startIndex, startIndex + pageSize);
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [searchTerm, pageSize]);
+
+  return (
+    <div className="mx-auto max-w-7xl flex flex-col gap-6 relative text-xs text-textColor">
+      <div className="flex flex-col sm:flex-row justify-between items-center pb-4 border-b border-stroke dark:border-strokedark gap-4">
+        <h2 className="text-xl font-bold text-black dark:text-white flex items-center gap-2">
+          {isRTL ? "انوائس وصولی رسیدیں لاگ" : "Invoice Receipts Directory Logs"}
+        </h2>
+        <div className="flex items-center gap-3">
+          <button
+            type="button"
+            onClick={() => navigate(`${tenantId ? `/${tenantId}` : ''}/Sales/InvoiceReceipt/Add`)}
+            className="flex items-center justify-center rounded-lg bg-primary py-2.5 px-5 text-xs font-bold text-white hover:bg-opacity-90 transition duration-150 shadow-sm cursor-pointer gap-2"
+          >
+            {isRTL ? "+ نئی وصولی رسید بنائیں" : "+ Create Receipt Voucher"}
+          </button>
+        </div>
+
+      </div>
+      <div className="rounded-sm border border-stroke bg-white shadow-default dark:border-strokedark dark:bg-boxdark p-6">
+        <div className="flex flex-col sm:flex-row justify-between items-center gap-4 mb-4">
+          <div className="flex items-center gap-2 text-xs text-gray-500 dark:text-gray-400">
+            <span>Show</span>
+            <select value={pageSize} onChange={(e) => setPageSize(Number(e.target.value))} className="rounded border border-stroke py-1 px-2 bg-transparent dark:border-strokedark outline-none text-xs font-semibold text-black dark:text-white" >
+              {[10, 25, 50, 100].map((size) => (
+                <option key={size} value={size} className="dark:bg-boxdark">{size}</option>
+              ))}
+            </select>
+            <span>entries</span>
+          </div>
+
+          <div className="flex items-center gap-2 text-xs w-full sm:w-auto text-gray-500 dark:text-gray-400">
+            <span>Search:</span>
+            <input type="text" value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} placeholder={isRTL ? "رسید نمبر یا کسٹمر سے تلاش کریں..." : "Search by receipt no, customer..."} className="w-full sm:w-64 rounded border border-stroke py-1.5 px-3 bg-transparent dark:border-strokedark outline-none text-xs text-black dark:text-white" />
+          </div>
+        </div>
+
+        <div className="max-w-full overflow-x-auto">
+          <table className="w-full table-auto border-collapse">
+            <thead>
+              <tr className="bg-gray-2 text-left dark:bg-meta-4 text-xs font-bold uppercase tracking-wider text-black dark:text-white border-b border-stroke dark:border-strokedark">
+                <th className="py-4 px-4 font-semibold w-16">{isRTL ? "نمبر شمار" : "S#"}</th>
+                <th className="py-4 px-4 font-semibold w-32">{isRTL ? "رسید سلپ نمبر" : "Receipt Slip No"}</th>
+                <th className="py-4 px-4 font-semibold w-28">{isRTL ? "منسلک انوائس" : "Linked Invoice"}</th>
+                <th className="py-4 px-4 font-semibold w-40">{isRTL ? "ادائیگی / سیٹلمنٹ طریقہ" : "Settlement Method"}</th>
+                <th className="py-4 px-4 font-semibold">{isRTL ? "کسٹمر کا نام" : "Client Name"}</th>
+                <th className="py-4 px-4 font-semibold text-right w-36">{isRTL ? "وصول شدہ رقم" : "Amount Collected"}</th>
+                <th className="py-4 px-4 font-semibold text-center w-32">{isRTL ? "وصولی تاریخ" : "Received Date"}</th>
+                <th className="py-4 px-4 font-semibold text-center w-24">{isRTL ? "کارروائی" : "Actions"}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {loading ? (
+                <tr><td colSpan={8} className="text-center py-12"><Spinner /></td></tr>
+              ) : paginatedReceipts.length === 0 ? (
+                <tr><td colSpan={8} className="text-center py-10 text-gray-400 select-none">{isRTL ? "کوئی وصولی رسید ریکارڈ نہیں ملا۔" : "No client invoice payment receipts documented in active logs."}</td></tr>
+              ) : (
+                paginatedReceipts.map((r, idx) => {
+                  const serialNumber = startIndex + idx + 1;
+                  return (
+                    <tr key={r.id} className="border-b border-stroke dark:border-strokedark hover:bg-slate-50 dark:hover:bg-meta-4/10 duration-150">
+                      <td className="py-3.5 px-4 font-medium text-black dark:text-white">{serialNumber}</td>
+                      <td className="py-3.5 px-4 font-mono font-bold text-primary tracking-wide">{r.voucher_no}</td>
+                      <td className="py-3.5 px-4 font-mono font-bold">
+                        {r.original_invoice_no ? (
+                          String(r.original_invoice_no).toUpperCase() === 'OPENING_BALANCE' ? (
+                            <span className="px-2 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-200 text-[10px] font-sans">
+                              Opening Balance
+                            </span>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => navigate(`/sales/invoice/edit/${encodeURIComponent(String(r.original_invoice_no).trim())}`)}
+                              title="Open linked invoice"
+                              className="px-2 py-0.5 rounded bg-primary/10 hover:bg-primary/20 text-primary border border-primary/20 text-[10px] cursor-pointer transition"
+                            >
+                              {/^\d+$/.test(String(r.original_invoice_no).trim())
+                                ? `INV-${String(r.original_invoice_no).padStart(4, '0')}`
+                                : r.original_invoice_no}
+                            </button>
+                          )
+                        ) : (
+                          <span className="text-[10px] text-gray-400 font-sans">General Ledger</span>
+                        )}
+                      </td>
+                      <td className="py-3.5 px-4">
+                        <span className={`inline-flex px-2 py-0.5 rounded font-bold uppercase text-[10px] ${
+                          r.metadata?.paymentMethod === 'By Bank' || r.voucher_type === 'Bank Receipt Voucher'
+                            ? 'bg-teal-50 dark:bg-teal-950/40 text-teal-700 dark:text-teal-300 border border-teal-200/60 dark:border-teal-800/60'
+                            : r.metadata?.paymentMethod === 'Split' || r.voucher_type === 'Cash & Bank Receipt Voucher'
+                            ? 'bg-purple-50 dark:bg-purple-950/40 text-purple-700 dark:text-purple-300 border border-purple-200/60 dark:border-purple-800/60'
+                            : 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300 border border-emerald-200/60 dark:border-emerald-800/60'
+                        }`}>
+                          {r.metadata?.paymentMethod === 'By Bank' || r.voucher_type === 'Bank Receipt Voucher'
+                            ? 'Bank Wire'
+                            : r.metadata?.paymentMethod === 'Split' || r.voucher_type === 'Cash & Bank Receipt Voucher'
+                            ? 'Split Payment'
+                            : 'Cash Counter'}
+                        </span>
+                      </td>
+                      <td className="py-3.5 px-4 font-semibold text-black dark:text-white whitespace-nowrap">{r.customer_name || r.customerName || r.metadata?.customerName || r.party_name || r.account_title || '-'}</td>
+                      <td className="py-3.5 px-4 text-right font-bold text-success font-mono">Rs. {formatMoney(r.total_amount)}</td>
+                      <td className="py-3.5 px-4 text-center text-gray-500 font-medium whitespace-nowrap">{r.voucher_date || (r.created_at ? r.created_at.split('T')[0] : '-')}</td>
+                      <td className="py-3.5 px-4 text-center">
+                        {(() => {
+                          const isInvoiceLinked = Boolean(
+                            r.original_invoice_no &&
+                            String(r.original_invoice_no).trim() !== '' &&
+                            String(r.original_invoice_no).toUpperCase() !== 'OPENING_BALANCE'
+                          );
+                          return (
+                            <TableActions
+                              onPrint={() => navigate(`/Sales/InvoiceReceipt/Print/${r.id}`)}
+                              onEdit={() =>
+                                isInvoiceLinked
+                                  ? navigate(`/sales/invoice/edit/${encodeURIComponent(String(r.original_invoice_no).trim())}`)
+                                  : navigate(`/Sales/InvoiceReceipt/Edit/${r.id}`, { state: { receipt: r } })
+                              }
+                              onDelete={isInvoiceLinked ? undefined : () => handleDeleteReceipt(r.id)}
+                              printTitle="Print Receipt Voucher"
+                              editTitle={isInvoiceLinked ? `Edit Linked Invoice (${r.original_invoice_no})` : 'Modify Receipt'}
+                              deleteTitle="Delete Receipt"
+                            />
+                          );
+                        })()}
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
+
+        <TablePagination
+          currentPage={currentPage}
+          totalPages={totalPages}
+          totalEntries={totalEntries}
+          startIndex={startIndex}
+          endIndex={endIndex}
+          onPageChange={setCurrentPage}
+          itemName="entries"
+        />
+      </div>
+    </div>
+  );
+}
+
+export default InvoiceReceiptList;

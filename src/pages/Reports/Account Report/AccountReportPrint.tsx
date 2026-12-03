@@ -1,0 +1,2267 @@
+import React, { useState, useEffect, useMemo } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { supabase, fetchAllPages } from '../../../Context/supabaseClient';
+import { toast } from 'react-hot-toast';
+import Spinner from '../../../ui/Spinner';
+import { MdPrint, MdArrowBack, MdFileDownload, MdChevronRight, MdExpandMore, MdUnfoldMore, MdUnfoldLess, MdTableChart, MdViewList } from 'react-icons/md';
+import { FaWhatsapp } from 'react-icons/fa';
+import { useAuth } from '../../../Context/Auth';
+import { exportToExcel, ExcelColumn } from '../../../utils/excelExport';
+import { getBrandConfig } from '../../../utils/brand';
+import ReportPagination from '../../../components/ReportPagination';
+import { exportAccountReportToExcel } from './services/accountReportExport';
+import { AccountReportHeader } from './components/AccountReportHeader';
+import { AccountReportFooter } from './components/AccountReportFooter';
+import { CustomerLedgerReportTable } from './tables/CustomerLedgerReportTable';
+import { MasterLedgerSummaryTable } from './tables/MasterLedgerSummaryTable';
+import { VendorBalanceDetailTable } from './tables/VendorBalanceDetailTable';
+import { ExpenseAuditStatementTable } from './tables/ExpenseAuditStatementTable';
+import { RecoveryCollectionTable } from './tables/RecoveryCollectionTable';
+import { UnifiedVouchersJournalTable } from './tables/UnifiedVouchersJournalTable';
+import { DailyDaybookTable } from './tables/DailyDaybookTable';
+import { SalesmanCollectionTable } from './tables/SalesmanCollectionTable';
+import { TrialBalanceTable } from './tables/TrialBalanceTable';
+import { AgingMatrixTable } from './tables/AgingMatrixTable';
+import { CustomerBalanceDetailTable } from './tables/CustomerBalanceDetailTable';
+
+import { DEFAULT_SUB_AREAS } from '../../../components/SubAreaAreaInput';
+
+const getCustomerLocation = (c: any) => {
+    let city = c.city || c.sub_area || c.subArea || '';
+    let area = c.area || '';
+
+    if (c.notes && c.notes.includes('Location:')) {
+        const match = c.notes.match(/Location:\s*([^|\n]+)(?:\s*\|\s*([^\n]+))?/);
+        if (match) {
+            const noteCity = match[1]?.trim();
+            const noteArea = match[2]?.trim();
+            if (!city) city = noteCity;
+            if (city && city.toLowerCase() === 'hyderabad' && noteCity && noteCity.toLowerCase() !== 'hyderabad') {
+                city = noteCity;
+            }
+            if (!area && noteArea) area = noteArea;
+        }
+    }
+
+    if (!city && c.address) {
+        const addr = String(c.address).toLowerCase();
+        for (const dCity of DEFAULT_SUB_AREAS) {
+            if (addr.includes(dCity.toLowerCase())) {
+                city = dCity;
+                break;
+            }
+        }
+    }
+
+    return { city: city || 'Hyderabad', area: area || '' };
+};
+
+export interface AccountReportPrintProps {
+    embedded?: boolean;
+    tabOverride?: number;
+    filtersOverride?: any;
+}
+
+const AccountReportPrint: React.FC<AccountReportPrintProps> = ({
+    embedded,
+    tabOverride,
+    filtersOverride
+}) => {
+    const location = useLocation();
+    const navigate = useNavigate();
+    const { businessName, tenantId } = useAuth();
+    const [loading, setLoading] = useState(true);
+    const [reportRows, setReportRows] = useState<any[]>([]);
+    const [currentPage, setCurrentPage] = useState(1);
+    const [pageSize, setPageSize] = useState<number | 'all'>(25);
+    const [isPrinting, setIsPrinting] = useState(false);
+    const [expandedCustomerIds, setExpandedCustomerIds] = useState<Set<string | number>>(new Set());
+
+    const config = useMemo(() => {
+        if (tabOverride !== undefined && filtersOverride !== undefined) {
+            return { tab: tabOverride, criteria: filtersOverride };
+        }
+        return location.state || { tab: 1, criteria: {} };
+    }, [tabOverride, filtersOverride, location.state]);
+
+    const { tab: activeTab, criteria: filters } = config;
+
+    const [activeViewMode, setActiveViewMode] = useState<'summary' | 'detailed'>(
+        filters?.viewMode === 'detailed' ? 'detailed' : 'summary'
+    );
+
+    const [showZeroValues, setShowZeroValues] = useState<boolean>(Boolean(filters?.showZeroValues));
+
+    const toggleCustomerExpanded = (id: string | number) => {
+        setExpandedCustomerIds(prev => {
+            const next = new Set(prev);
+            if (next.has(id)) next.delete(id);
+            else next.add(id);
+            return next;
+        });
+    };
+
+    const toggleAllCustomerDetails = () => {
+        if (expandedCustomerIds.size > 0) {
+            setExpandedCustomerIds(new Set());
+            setActiveViewMode('summary');
+        } else {
+            setExpandedCustomerIds(new Set(reportRows.map(r => r.id || r.code)));
+            setActiveViewMode('detailed');
+        }
+    };
+
+    const handleViewModeChange = (mode: 'summary' | 'detailed') => {
+        setActiveViewMode(mode);
+        if (mode === 'detailed') {
+            setExpandedCustomerIds(new Set(reportRows.map(r => r.id || r.code)));
+        } else {
+            setExpandedCustomerIds(new Set());
+        }
+    };
+
+    // Auto-expand all items when detailed mode is selected
+    useEffect(() => {
+        if (activeViewMode === 'detailed' && reportRows.length > 0) {
+            setExpandedCustomerIds(new Set(reportRows.map(r => r.id || r.code)));
+        }
+    }, [reportRows, activeViewMode]);
+
+    const filteredRows = useMemo(() => {
+        if (activeTab === 11) {
+            return reportRows.filter(r => {
+                if (!showZeroValues) {
+                    const hasNonZeroBalance = Math.abs(Number(r.debit || 0)) > 0.001 || Math.abs(Number(r.credit || 0)) > 0.001;
+                    if (!hasNonZeroBalance) return false;
+                }
+                return true;
+            }).map(r => {
+                if (!showZeroValues && r.details) {
+                    return {
+                        ...r,
+                        details: r.details.filter((dt: any) => Math.abs(Number(dt.debit || 0)) > 0.001 || Math.abs(Number(dt.credit || 0)) > 0.001 || Math.abs(Number(dt.balance || 0)) > 0.001)
+                    };
+                }
+                return r;
+            });
+        }
+        return reportRows;
+    }, [reportRows, activeTab, showZeroValues]);
+
+    useEffect(() => {
+        const handleBeforePrint = () => setIsPrinting(true);
+        const handleAfterPrint = () => setIsPrinting(false);
+        window.addEventListener('beforeprint', handleBeforePrint);
+        window.addEventListener('afterprint', handleAfterPrint);
+        return () => {
+            window.removeEventListener('beforeprint', handleBeforePrint);
+            window.removeEventListener('afterprint', handleAfterPrint);
+        };
+    }, []);
+
+    useEffect(() => {
+        setCurrentPage(1);
+        setShowZeroValues(Boolean(filters?.showZeroValues));
+    }, [activeTab, JSON.stringify(filters)]);
+
+    const paginatedRows = useMemo(() => {
+        if (isPrinting || pageSize === 'all') return filteredRows;
+        const start = (currentPage - 1) * pageSize;
+        return filteredRows.slice(start, start + pageSize);
+    }, [filteredRows, currentPage, pageSize, isPrinting]);
+
+    const startIndex = (currentPage - 1) * (pageSize === 'all' ? 0 : (pageSize as number));
+
+    useEffect(() => {
+        const originalTitle = document.title;
+        const bName = businessName || getBrandConfig().fullName;
+        document.title = activeTab === 13 
+            ? `Customer Balance Detail Report - ${bName}`
+            : activeTab === 3
+            ? `Vendor Balance Detail Report - ${bName}`
+            : `Corporate Account Ledger - ${bName}`;
+
+        return () => {
+            document.title = originalTitle;
+        };
+    }, [activeTab]);
+
+    useEffect(() => {
+        const compileAccountAuditingDataset = async () => {
+            try {
+                setLoading(true);
+
+                // --- 📊 TAB 1 & TAB 13: CUSTOMER ACCOUNT LEDGER & BALANCE DETAIL AUDIT REPORT ---
+                if (activeTab === 1 || activeTab === 13) {
+                    const [custRes, invRes, retRes, vchRes] = await Promise.all([
+                        fetchAllPages(supabase.from('customers').select('*')),
+                        fetchAllPages(supabase.from('sales_invoices').select('*').order('id', { ascending: true })),
+                        fetchAllPages(supabase.from('sales_returns').select('*')),
+                        fetchAllPages(supabase.from('financial_vouchers').select('*'))
+                    ]);
+
+                    if (custRes.error) throw custRes.error;
+                    if (invRes.error) throw invRes.error;
+
+                    let allCustomers = custRes.data || [];
+                    const allInvoices = invRes.data || [];
+                    const allReturns = retRes.data || [];
+                    const allVouchers = vchRes.data || [];
+
+                    // 1. Apply Customer Category Filter
+                    if (filters.customerCategory && filters.customerCategory.length > 0 && !filters.customerCategory.includes('All')) {
+                        allCustomers = allCustomers.filter(c => filters.customerCategory.includes(c.registrationType || 'Retail / General'));
+                    }
+
+                    // 1b. Apply City Filter
+                    if (filters.city && filters.city.length > 0 && !filters.city.includes('All')) {
+                        const rawCityFilters = Array.isArray(filters.city) ? filters.city : [filters.city];
+                        allCustomers = allCustomers.filter(c => {
+                            const loc = getCustomerLocation(c);
+                            return rawCityFilters.some((f: string) => {
+                                const fClean = (f || '').trim().toLowerCase();
+                                const cClean = (loc.city || '').trim().toLowerCase();
+                                if (fClean === cClean) return true;
+                                if ((fClean === 'matli' || fClean === 'ماتلی') && (cClean === 'matli' || cClean === 'ماتلی')) return true;
+                                return false;
+                            });
+                        });
+                    }
+
+                    // 1c. Apply Area Filter
+                    if (filters.area && filters.area.length > 0 && !filters.area.includes('All')) {
+                        const rawAreaFilters = Array.isArray(filters.area) ? filters.area : [filters.area];
+                        allCustomers = allCustomers.filter(c => {
+                            const loc = getCustomerLocation(c);
+                            return rawAreaFilters.some((f: string) => f.toLowerCase() === loc.area.toLowerCase());
+                        });
+                    }
+
+                    // 2. Apply Customer Name Filter
+                    if (filters.customer && filters.customer.length > 0 && !filters.customer.includes('All')) {
+                        const rawFilterList = Array.isArray(filters.customer) ? filters.customer : [filters.customer];
+                        allCustomers = allCustomers.filter(c => {
+                            const code = c.customer_code || c.customerCode;
+                            const codeAndName = code ? `[${code}] ${c.customerName}` : c.customerName;
+                            return rawFilterList.some((fVal: string) => {
+                                const clean = fVal.replace(/^\[.*?\]\s*/, '').trim().toLowerCase();
+                                return (
+                                    fVal === c.customerName ||
+                                    fVal === codeAndName ||
+                                    (code && fVal === code) ||
+                                    clean === (c.customerName || '').trim().toLowerCase()
+                                );
+                            });
+                        });
+                    }
+
+                    const startTimestamp = filters.dateFrom ? new Date(filters.dateFrom + 'T00:00:00').getTime() : 0;
+                    const endTimestamp = filters.dateTo ? new Date(filters.dateTo + 'T23:59:59').getTime() : Infinity;
+
+                    const compiledCustomerRows = allCustomers.map(cust => {
+                        const custName = (cust.customerName || '').trim();
+
+                        // Match invoices for this customer
+                        const custInvoices = allInvoices.filter(i => (i.customer_name || '').trim().toLowerCase() === custName.toLowerCase());
+
+                        // Match returns for this customer
+                        const custReturns = allReturns.filter(r => (r.customer_name || '').trim().toLowerCase() === custName.toLowerCase());
+
+                        const custCode = String(cust.customer_code || cust.customerCode || '').trim().toLowerCase();
+                        const custNameLower = custName.toLowerCase();
+
+                        // Match all vouchers for this customer (SAV, SRV, CRV, BRV, JV, etc.)
+                        const custVouchers = allVouchers.filter(v => {
+                            const vCode = String(v.account_code || v.customer_code || v.metadata?.customer_code || '').trim().toLowerCase();
+                            if (custCode && (vCode === custCode || vCode.endsWith(custCode) || custCode.endsWith(vCode))) {
+                                return true;
+                            }
+
+                            const vTitle = String(
+                                v.account_title || 
+                                v.customer_name || 
+                                v.customerName || 
+                                v.metadata?.customer_name || 
+                                v.metadata?.customerName || 
+                                v.meta?.customer_name || 
+                                v.meta?.customerName || 
+                                ''
+                            ).trim().toLowerCase();
+
+                            if (custNameLower && vTitle) {
+                                if (vTitle === custNameLower) return true;
+                                if (custNameLower.length >= 3 && vTitle.includes(custNameLower)) return true;
+                                if (vTitle.length >= 3 && custNameLower.includes(vTitle)) return true;
+                            }
+
+                            if (Array.isArray(v.items) && v.items.length > 0) {
+                                return v.items.some((it: any) => {
+                                    const itCode = String(it.accountCode || it.account_code || '').trim().toLowerCase();
+                                    const itTitle = String(it.accountTitle || it.account_title || '').trim().toLowerCase();
+                                    if (custCode && (itCode === custCode || itCode.endsWith(custCode))) return true;
+                                    if (custNameLower && (itTitle === custNameLower || (custNameLower.length >= 3 && itTitle.includes(custNameLower)))) return true;
+                                    return false;
+                                });
+                            }
+
+                            return false;
+                        });
+
+                        // Helper to calculate impact of a voucher on this customer
+                        const getVoucherImpact = (vch: any) => {
+                            const vNo = String(vch.voucher_no || '').trim().toUpperCase();
+                            const vType = String(vch.voucher_type || '').toLowerCase();
+                            const narration = String(vch.narration || vch.notes || '').toLowerCase();
+
+                            // 1. Skip OB (Opening balance vouchers - e.g. OB-002, OB-2020-002)
+                            // Because rawCustOpening already accounts for the opening balance!
+                            const isOpening = vNo.startsWith('OB-') || narration.includes('opening balance');
+                            if (isOpening) {
+                                return { isOpening: true, debit: 0, credit: 0, type: 'Opening Balance Voucher', notes: '' };
+                            }
+
+                            // 2. SAV: Sale Amount Voucher (Sales Debit)
+                            if (vNo.startsWith('SAV-') || vType.includes('sale amount') || vType.includes('sales amount')) {
+                                const amt = Number(vch.total_amount || vch.debit || 0);
+                                return {
+                                    isOpening: false,
+                                    debit: amt,
+                                    credit: 0,
+                                    type: 'Sale Amount Voucher',
+                                    notes: vch.narration || vch.notes || 'Sale Amount Voucher Issued'
+                                };
+                            }
+
+                            // 3. SRV: Sale Return Voucher (Sales Return Credit)
+                            if (vNo.startsWith('SRV-') || vType.includes('sale return') || vType.includes('sales return')) {
+                                const amt = Number(vch.total_amount || vch.credit || 0);
+                                return {
+                                    isOpening: false,
+                                    debit: 0,
+                                    credit: amt,
+                                    type: 'Sale Return Voucher',
+                                    notes: vch.narration || vch.notes || 'Sale Return'
+                                };
+                            }
+
+                            // 4. CRV / BRV / Cash Receipt / Bank Receipt Voucher (Payment/Receipt Credit)
+                            if (vNo.startsWith('CRV-') || vNo.startsWith('BRV-') || vType.includes('receipt') || vType.includes('receive')) {
+                                const amt = Number(vch.total_amount || vch.credit || vch.amount || 0);
+                                return {
+                                    isOpening: false,
+                                    debit: 0,
+                                    credit: amt,
+                                    type: 'Receipt Voucher',
+                                    notes: vch.original_invoice_no 
+                                        ? `Against Invoice ${vch.original_invoice_no}` 
+                                        : (vch.narration || vch.notes || (vch.payment_mode ? `Mode: ${vch.payment_mode}` : 'Cash Drawer Payment'))
+                                };
+                            }
+
+                            // 5. Multi-row items check if present
+                            if (Array.isArray(vch.items) && vch.items.length > 0) {
+                                let itDr = 0;
+                                let itCr = 0;
+                                vch.items.forEach((it: any) => {
+                                    const itCode = String(it.accountCode || it.account_code || '').trim().toLowerCase();
+                                    const itTitle = String(it.accountTitle || it.account_title || '').trim().toLowerCase();
+                                    const match = (custCode && (itCode === custCode || itCode.endsWith(custCode))) ||
+                                                  (custNameLower && (itTitle === custNameLower || (custNameLower.length >= 3 && itTitle.includes(custNameLower))));
+                                    if (match) {
+                                        itDr += Number(it.debit || 0);
+                                        itCr += Number(it.credit || 0);
+                                    }
+                                });
+                                if (itDr > 0 || itCr > 0) {
+                                    return {
+                                        isOpening: false,
+                                        debit: itDr,
+                                        credit: itCr,
+                                        type: vch.voucher_type || 'Journal Voucher',
+                                        notes: vch.narration || vch.notes || 'Journal Entry'
+                                    };
+                                }
+                            }
+
+                            // 6. Generic voucher: check debit/credit
+                            const d = Number(vch.debit || 0);
+                            const c = Number(vch.credit || 0);
+                            if (d > 0 && c === 0) {
+                                return {
+                                    isOpening: false,
+                                    debit: d,
+                                    credit: 0,
+                                    type: vch.voucher_type || 'Voucher (Dr)',
+                                    notes: vch.narration || vch.notes || 'Voucher Debit Entry'
+                                };
+                            }
+                            if (c > 0 && d === 0) {
+                                return {
+                                    isOpening: false,
+                                    debit: 0,
+                                    credit: c,
+                                    type: vch.voucher_type || 'Receipt Voucher',
+                                    notes: vch.narration || vch.notes || 'Voucher Credit Entry'
+                                };
+                            }
+
+                            const tot = Number(vch.total_amount || 0);
+                            return {
+                                isOpening: false,
+                                debit: tot,
+                                credit: 0,
+                                type: vch.voucher_type || 'Voucher',
+                                notes: vch.narration || vch.notes || ''
+                            };
+                        };
+
+                        const isVoucherLinkedToInvoice = (v: any) => {
+                            const impact = getVoucherImpact(v);
+                            if (impact.isOpening || impact.credit <= 0) return false;
+                            const ref = String(v.original_invoice_no || '').replace('INV-', '').trim().toLowerCase();
+                            return Boolean(ref && customerInvoiceIdSet.has(ref));
+                        };
+
+                        // Map invoice IDs for customer
+                        const customerInvoiceIdSet = new Set(custInvoices.map(i => String(i.id).trim().toLowerCase()));
+
+                        // Calculate Prior to DateFrom (Opening Balance)
+                        let openingDebit = 0;
+                        let openingCredit = 0;
+
+                        // Include customer initial opening balance from master records
+                        const rawCustOpening = Number(
+                            cust.opening_balance !== undefined && cust.opening_balance !== null && cust.opening_balance !== ''
+                                ? cust.opening_balance
+                                : (cust.balance !== undefined && cust.balance !== null && cust.balance !== ''
+                                    ? cust.balance
+                                    : cust.currentBalance || 0)
+                        );
+                        const custNature = String(cust.balance_nature || cust.balanceNature || '').toLowerCase();
+                        if (custNature.includes('cr') || custNature.includes('credit')) {
+                            openingCredit += Math.abs(rawCustOpening);
+                        } else if (rawCustOpening > 0) {
+                            openingDebit += Math.abs(rawCustOpening);
+                        }
+
+                        custInvoices.forEach(inv => {
+                            const d = inv.sale_date || inv.created_at;
+                            const t = d ? new Date(String(d).includes('T') ? String(d) : String(d) + 'T12:00:00').getTime() : 0;
+                            if (t < startTimestamp) {
+                                const invIdStr = String(inv.id).trim().toLowerCase();
+                                const totAmt = Number(inv.total_amount || 0);
+                                const initialPaid = Number(inv.cash_amount_paid || inv.amount_paid || 0);
+
+                                const linkedVouchers = custVouchers.filter(v => {
+                                    const impact = getVoucherImpact(v);
+                                    if (impact.isOpening || impact.credit <= 0) return false;
+                                    const ref = String(v.original_invoice_no || '').replace('INV-', '').trim().toLowerCase();
+                                    return ref === invIdStr;
+                                });
+                                const linkedVouchersSum = linkedVouchers.reduce((s, v) => s + getVoucherImpact(v).credit, 0);
+
+                                const linkedReturns = custReturns.filter(r => {
+                                    const ref = String(r.original_invoice_no || '').replace('INV-', '').trim().toLowerCase();
+                                    return ref === invIdStr;
+                                });
+                                const linkedReturnsSum = linkedReturns.reduce((s, r) => s + Number(r.total_amount || 0), 0);
+
+                                const trueInvoicePaid = Math.min(totAmt, initialPaid + linkedVouchersSum + linkedReturnsSum);
+
+                                openingDebit += totAmt;
+                                openingCredit += trueInvoicePaid;
+                            }
+                        });
+
+                        // Unlinked vouchers prior to DateFrom (general advances / on-account receipts / SAV debits)
+                        custVouchers.forEach(vch => {
+                            const impact = getVoucherImpact(vch);
+                            if (impact.isOpening) return;
+                            if (!isVoucherLinkedToInvoice(vch)) {
+                                const d = vch.voucher_date || vch.created_at;
+                                const t = d ? new Date(String(d).includes('T') ? String(d) : String(d) + 'T12:00:00').getTime() : 0;
+                                if (t < startTimestamp) {
+                                    openingDebit += impact.debit;
+                                    openingCredit += impact.credit;
+                                }
+                            }
+                        });
+
+                        // Unlinked returns prior to DateFrom
+                        custReturns.forEach(ret => {
+                            const ref = String(ret.original_invoice_no || '').replace('INV-', '').trim().toLowerCase();
+                            const isUnlinked = !ref || !customerInvoiceIdSet.has(ref);
+                            if (isUnlinked) {
+                                const d = ret.return_date || ret.created_at;
+                                const t = d ? new Date(String(d).includes('T') ? String(d) : String(d) + 'T12:00:00').getTime() : 0;
+                                if (t < startTimestamp) {
+                                    openingCredit += Number(ret.total_amount || 0);
+                                }
+                            }
+                        });
+
+                        const openingBalance = openingDebit - openingCredit;
+
+                        // Calculate Within Period (DateFrom to DateTo)
+                        let periodDebit = 0;
+                        let periodCredit = 0;
+                        let txCount = 0;
+
+                        custInvoices.forEach(inv => {
+                            const d = inv.sale_date || inv.created_at;
+                            const t = d ? new Date(String(d).includes('T') ? String(d) : String(d) + 'T12:00:00').getTime() : 0;
+                            if (t >= startTimestamp && t <= endTimestamp) {
+                                const invIdStr = String(inv.id).trim().toLowerCase();
+                                const totAmt = Number(inv.total_amount || 0);
+                                const initialPaid = Number(inv.cash_amount_paid || inv.amount_paid || 0);
+
+                                const linkedVouchers = custVouchers.filter(v => {
+                                    const impact = getVoucherImpact(v);
+                                    if (impact.isOpening || impact.credit <= 0) return false;
+                                    const ref = String(v.original_invoice_no || '').replace('INV-', '').trim().toLowerCase();
+                                    return ref === invIdStr;
+                                });
+                                const linkedVouchersSum = linkedVouchers.reduce((s, v) => s + getVoucherImpact(v).credit, 0);
+
+                                const linkedReturns = custReturns.filter(r => {
+                                    const ref = String(r.original_invoice_no || '').replace('INV-', '').trim().toLowerCase();
+                                    return ref === invIdStr;
+                                });
+                                const linkedReturnsSum = linkedReturns.reduce((s, r) => s + Number(r.total_amount || 0), 0);
+
+                                const trueInvoicePaid = Math.min(totAmt, initialPaid + linkedVouchersSum + linkedReturnsSum);
+
+                                periodDebit += totAmt;
+                                periodCredit += trueInvoicePaid;
+                                txCount++;
+                            }
+                        });
+
+                        // Unlinked vouchers within period (SAV debits, general advances, receipts)
+                        custVouchers.forEach(vch => {
+                            const impact = getVoucherImpact(vch);
+                            if (impact.isOpening) return;
+                            if (!isVoucherLinkedToInvoice(vch)) {
+                                const d = vch.voucher_date || vch.created_at;
+                                const t = d ? new Date(String(d).includes('T') ? String(d) : String(d) + 'T12:00:00').getTime() : 0;
+                                if (t >= startTimestamp && t <= endTimestamp) {
+                                    periodDebit += impact.debit;
+                                    periodCredit += impact.credit;
+                                    txCount++;
+                                }
+                            }
+                        });
+
+                        // Unlinked returns within period
+                        custReturns.forEach(ret => {
+                            const ref = String(ret.original_invoice_no || '').replace('INV-', '').trim().toLowerCase();
+                            const isUnlinked = !ref || !customerInvoiceIdSet.has(ref);
+                            if (isUnlinked) {
+                                const d = ret.return_date || ret.created_at;
+                                const t = d ? new Date(String(d).includes('T') ? String(d) : String(d) + 'T12:00:00').getTime() : 0;
+                                if (t >= startTimestamp && t <= endTimestamp) {
+                                    periodCredit += Number(ret.total_amount || 0);
+                                    txCount++;
+                                }
+                            }
+                        });
+
+                        const closingBalance = openingBalance + periodDebit - periodCredit;
+
+                        // Build explicit balance breakdown / reasons
+                        const balanceReasons: string[] = [];
+
+                        // 1. Unpaid invoices
+                        const unpaidInvoices: Array<{ invNo: string; due: number }> = [];
+                        custInvoices.forEach(inv => {
+                            const totAmt = Number(inv.total_amount || 0);
+                            const initialPaid = Number(inv.cash_amount_paid || inv.amount_paid || 0);
+                            const invIdStr = String(inv.id).trim().toLowerCase();
+                            const linkedVouchersSum = custVouchers
+                                .filter(v => {
+                                    const impact = getVoucherImpact(v);
+                                    if (impact.isOpening || impact.credit <= 0) return false;
+                                    return String(v.original_invoice_no || '').replace('INV-', '').trim().toLowerCase() === invIdStr;
+                                })
+                                .reduce((s, v) => s + getVoucherImpact(v).credit, 0);
+
+                            const linkedReturnsSum = custReturns
+                                .filter(r => String(r.original_invoice_no || '').replace('INV-', '').trim().toLowerCase() === invIdStr)
+                                .reduce((s, r) => s + Number(r.total_amount || 0), 0);
+
+                            const unpaidAmt = totAmt - (initialPaid + linkedVouchersSum + linkedReturnsSum);
+                            if (unpaidAmt > 0.01) {
+                                unpaidInvoices.push({
+                                    invNo: inv.invoice_no || `INV-${inv.id}`,
+                                    due: unpaidAmt
+                                });
+                            }
+                        });
+
+                        if (unpaidInvoices.length > 0) {
+                            balanceReasons.push(`Unpaid Invoices (${unpaidInvoices.length}): ${unpaidInvoices.slice(0, 3).map(u => `${u.invNo} [Rs. ${u.due.toLocaleString()}]`).join(', ')}${unpaidInvoices.length > 3 ? '...' : ''}`);
+                        }
+
+                        // 2. Unlinked vouchers
+                        let unlinkedAdvTotal = 0;
+                        let unlinkedDebitTotal = 0;
+                        custVouchers.forEach(vch => {
+                            const impact = getVoucherImpact(vch);
+                            if (impact.isOpening) return;
+                            if (!isVoucherLinkedToInvoice(vch)) {
+                                if (impact.credit > 0) unlinkedAdvTotal += impact.credit;
+                                if (impact.debit > 0) unlinkedDebitTotal += impact.debit;
+                            }
+                        });
+                        if (unlinkedDebitTotal > 0.01) {
+                            balanceReasons.push(`Sale Amount Vouchers: Rs. ${unlinkedDebitTotal.toLocaleString()}`);
+                        }
+                        if (unlinkedAdvTotal > 0.01) {
+                            balanceReasons.push(`Advance Receipts Logged: Rs. ${unlinkedAdvTotal.toLocaleString()}`);
+                        }
+
+                        // 3. Unlinked returns
+                        let unlinkedRetTotal = 0;
+                        custReturns.forEach(ret => {
+                            const ref = String(ret.original_invoice_no || '').replace('INV-', '').trim().toLowerCase();
+                            if (!ref || !customerInvoiceIdSet.has(ref)) {
+                                unlinkedRetTotal += Number(ret.total_amount || 0);
+                            }
+                        });
+                        if (unlinkedRetTotal > 0.01) {
+                            balanceReasons.push(`Credit Notes / Returns: Rs. ${unlinkedRetTotal.toLocaleString()}`);
+                        }
+
+                        // 4. Assemble Chronological Detailed Transactions Ledger
+                        const rawTransactions: Array<{
+                            date: string;
+                            raw_date: string;
+                            type: string;
+                            refNo: string;
+                            notes: string;
+                            debit: number;
+                            credit: number;
+                        }> = [];
+
+                        // Beginning / Opening Balance line (Always shown as initial ledger line)
+                        const obVch = custVouchers.find(v => {
+                            const vNo = String(v.voucher_no || '').toUpperCase();
+                            const narr = String(v.narration || v.notes || '').toLowerCase();
+                            return vNo.startsWith('OB-') || narr.includes('opening balance');
+                        });
+                        const obDateStr = obVch?.voucher_date || filters.dateFrom || 'Opening';
+                        const obRawDate = obVch?.voucher_date ? obVch.voucher_date + 'T00:00:00' : (filters.dateFrom ? filters.dateFrom + 'T00:00:00' : '1970-01-01');
+
+                        rawTransactions.push({
+                            date: obDateStr,
+                            raw_date: obRawDate,
+                            type: 'Opening Balance',
+                            refNo: obVch?.voucher_no || '-',
+                            notes: 'Opening Balance',
+                            debit: openingBalance > 0 ? openingBalance : 0,
+                            credit: openingBalance < 0 ? Math.abs(openingBalance) : 0,
+                        });
+
+                        // Invoices within period
+                        custInvoices.forEach(inv => {
+                            const d = inv.sale_date || inv.created_at;
+                            const t = d ? new Date(String(d).includes('T') ? String(d) : String(d) + 'T12:00:00').getTime() : 0;
+                            if (t >= startTimestamp && t <= endTimestamp) {
+                                const totAmt = Number(inv.total_amount || 0);
+                                rawTransactions.push({
+                                    date: String(d).split('T')[0],
+                                    raw_date: String(d),
+                                    type: 'Sales Invoice',
+                                    refNo: inv.invoice_no || `INV-${inv.id}`,
+                                    notes: inv.dispatch_warehouse ? `Warehouse: ${inv.dispatch_warehouse}` : 'Sales Invoice Issued',
+                                    debit: totAmt,
+                                    credit: 0
+                                });
+
+                                const initialPaid = Number(inv.cash_amount_paid || inv.amount_paid || 0);
+                                if (initialPaid > 0) {
+                                    rawTransactions.push({
+                                        date: String(d).split('T')[0],
+                                        raw_date: String(d),
+                                        type: 'Cash Paid at Sale',
+                                        refNo: inv.invoice_no || `INV-${inv.id}`,
+                                        notes: `Upfront payment on Invoice #${inv.invoice_no || inv.id}`,
+                                        debit: 0,
+                                        credit: initialPaid
+                                    });
+                                }
+                            }
+                        });
+
+                        // Vouchers within period (SAV, SRV, CRV, BRV, etc.)
+                        custVouchers.forEach(vch => {
+                            const impact = getVoucherImpact(vch);
+                            if (impact.isOpening) return;
+
+                            const d = vch.voucher_date || vch.created_at;
+                            const t = d ? new Date(String(d).includes('T') ? String(d) : String(d) + 'T12:00:00').getTime() : 0;
+                            if (t >= startTimestamp && t <= endTimestamp) {
+                                if (impact.debit > 0 || impact.credit > 0) {
+                                    rawTransactions.push({
+                                        date: String(d).split('T')[0],
+                                        raw_date: String(d),
+                                        type: impact.type,
+                                        refNo: vch.voucher_no || `VCH-${vch.id}`,
+                                        notes: impact.notes || (vch.narration || vch.notes || 'Voucher Entry'),
+                                        debit: impact.debit,
+                                        credit: impact.credit
+                                    });
+                                }
+                            }
+                        });
+
+                        // Sales Returns within period
+                        custReturns.forEach(ret => {
+                            const d = ret.return_date || ret.created_at;
+                            const t = d ? new Date(String(d).includes('T') ? String(d) : String(d) + 'T12:00:00').getTime() : 0;
+                            if (t >= startTimestamp && t <= endTimestamp) {
+                                const rAmt = Number(ret.total_amount || 0);
+                                if (rAmt > 0) {
+                                    rawTransactions.push({
+                                        date: String(d).split('T')[0],
+                                        raw_date: String(d),
+                                        type: 'Sales Return (Credit Note)',
+                                        refNo: ret.return_no || `RTN-${ret.id}`,
+                                        notes: ret.original_invoice_no ? `Return against ${ret.original_invoice_no}` : (ret.settlement_mode ? `Mode: ${ret.settlement_mode}` : 'Stock Reversal'),
+                                        debit: 0,
+                                        credit: rAmt
+                                    });
+                                }
+                            }
+                        });
+
+                        // Sort chronological
+                        rawTransactions.sort((a, b) => new Date(a.raw_date).getTime() - new Date(b.raw_date).getTime());
+
+                        // Calculate running balances
+                        let currentRunningBal = 0;
+                        const itemizedTransactions = rawTransactions.map(tx => {
+                            currentRunningBal += (tx.debit - tx.credit);
+                            return {
+                                ...tx,
+                                runningBalance: currentRunningBal
+                            };
+                        });
+
+                        const primaryReason = balanceReasons[0] || '';
+
+                        return {
+                            id: cust.id,
+                            customer_name: cust.customerName || 'Walking Customer',
+                            customer_code: cust.customer_code || cust.customerCode || '-',
+                            page_no: cust.page_no || cust.pageNo || '-',
+                            category: cust.registrationType || 'Retail / General',
+                            city: getCustomerLocation(cust).city,
+                            area: getCustomerLocation(cust).area,
+                            phone: cust.mobileNo || cust.phoneNo || cust.primaryPhone || '-',
+                            address: cust.businessAddress || cust.residentialAddress || '-',
+                            opening_balance: openingBalance,
+                            period_debit: periodDebit,
+                            period_credit: periodCredit,
+                            closing_balance: closingBalance,
+                            tx_count: txCount,
+                            balance_reason: primaryReason,
+                            balance_reasons: balanceReasons,
+                            transactions: itemizedTransactions
+                        };
+                    });
+
+                    let finalRows = compiledCustomerRows;
+
+                    // Filter: When showZeroValues is false, only show customers with transactions in selected period
+                    if (filters.showZeroValues === false) {
+                        finalRows = finalRows.filter(r => r.period_debit > 0.01 || r.period_credit > 0.01 || r.tx_count > 0);
+                    }
+
+                    finalRows.sort((a, b) => a.customer_name.localeCompare(b.customer_name));
+
+                    setReportRows(finalRows);
+                }
+
+                // --- 📊 TAB 2: CUSTOMER ACCOUNT BALANCE LEDGER ---
+                else if (activeTab === 2) {
+                    const { data: invoices, error: invErr } = await fetchAllPages(
+                        supabase
+                            .from('sales_invoices')
+                            .select('*')
+                            .order('id', { ascending: true })
+                    );
+
+                    const { data: returns, error: retErr } = await fetchAllPages(
+                        supabase
+                            .from('sales_returns')
+                            .select('original_invoice_no, total_amount')
+                    );
+
+                    if (invErr) throw invErr;
+                    if (retErr) throw retErr;
+
+                    let pool = invoices || [];
+
+                    if (filters.customer && filters.customer.length > 0 && !filters.customer.includes('All')) {
+                        pool = pool.filter(row => filters.customer.includes(row.customer_name));
+                    }
+
+                    if (filters.dateFrom && filters.dateTo) {
+                        const startTimestamp = new Date(filters.dateFrom).getTime();
+                        const endTimestamp = new Date(filters.dateTo).getTime();
+
+                        pool = pool.filter(row => {
+                            const rawRowDate = row.sale_date || String(row.created_at || '').split('T')[0];
+                            if (!rawRowDate) return false;
+                            const rowTimestamp = new Date(rawRowDate).getTime();
+                            return rowTimestamp >= startTimestamp && rowTimestamp <= endTimestamp;
+                        });
+                    }
+
+                    const adjustedCustomerRows = pool.map(inv => {
+                        const matchingReturns = (returns || []).filter(r => {
+                            const cleanRef = String(r.original_invoice_no || '').replace('INV-', '').trim();
+                            return cleanRef === String(inv.id).trim();
+                        });
+
+                        const totalReturnedValue = matchingReturns.reduce((sum, r) => sum + Number(r.total_amount || 0), 0);
+                        const finalAdjustedInvoiceValue = Math.max(0, Number(inv.total_amount || 0) - totalReturnedValue);
+
+                        return {
+                            ...inv,
+                            total_amount: finalAdjustedInvoiceValue
+                        };
+                    });
+
+                    setReportRows(adjustedCustomerRows);
+                }
+
+                // --- 📊 TAB 12: ACCOUNT DEBIT AGING MATRIX SHEET (AGING REPORT) ---
+                else if (activeTab === 12) {
+                    const [invRes, custRes] = await Promise.all([
+                        fetchAllPages(supabase.from('sales_invoices').select('*').order('id', { ascending: true })),
+                        fetchAllPages(supabase.from('customers').select('*'))
+                    ]);
+
+                    if (invRes.error) throw invRes.error;
+                    const invoices = invRes.data || [];
+                    const allCustomers = custRes.data || [];
+
+                    const today = new Date();
+
+                    const customerAgingMap: Record<string, {
+                        customer_name: string;
+                        total_due: number;
+                        days_0_30: number;
+                        days_31_60: number;
+                        days_61_90: number;
+                        days_90_plus: number;
+                        invoice_count: number;
+                    }> = {};
+
+                    // Seed customer opening debit balances into aging schedule
+                    allCustomers.forEach(c => {
+                        const custName = c.customerName || 'General Customer';
+                        if (filters.customer && filters.customer.length > 0 && !filters.customer.includes('All') && !filters.customer.includes(custName)) {
+                            return;
+                        }
+                        const rawCustOpening = Number(
+                            c.opening_balance !== undefined && c.opening_balance !== null && c.opening_balance !== ''
+                                ? c.opening_balance
+                                : (c.balance !== undefined && c.balance !== null && c.balance !== ''
+                                    ? c.balance
+                                    : c.currentBalance || 0)
+                        );
+                        const custNature = String(c.balance_nature || c.balanceNature || '').toLowerCase();
+                        let effectiveOpening = rawCustOpening;
+                        if (custNature.includes('cr') || custNature.includes('credit')) {
+                            effectiveOpening = -Math.abs(rawCustOpening);
+                        } else if (rawCustOpening > 0) {
+                            effectiveOpening = Math.abs(rawCustOpening);
+                        }
+
+                        if (effectiveOpening > 0.5) {
+                            if (!customerAgingMap[custName]) {
+                                customerAgingMap[custName] = {
+                                    customer_name: custName,
+                                    total_due: 0,
+                                    days_0_30: 0,
+                                    days_31_60: 0,
+                                    days_61_90: 0,
+                                    days_90_plus: 0,
+                                    invoice_count: 0
+                                };
+                            }
+                            const entry = customerAgingMap[custName];
+                            entry.total_due += effectiveOpening;
+                            entry.days_0_30 += effectiveOpening;
+                        }
+                    });
+
+                    (invoices || []).forEach(inv => {
+                        const custName = inv.customer_name || 'General Customer';
+
+                        if (filters.customer && filters.customer.length > 0 && !filters.customer.includes('All') && !filters.customer.includes(custName)) {
+                            return;
+                        }
+
+                        const totalAmount = Number(inv.total_amount || 0);
+                        const paidAmount = Number(inv.cash_amount_paid || inv.amount_paid || 0);
+                        const outstanding = totalAmount - paidAmount;
+
+                        if (outstanding <= 0) return;
+
+                        const rawDate = inv.sale_date || String(inv.created_at || '').split('T')[0];
+                        const invDate = new Date(rawDate ? (rawDate.includes('T') ? rawDate : rawDate + 'T12:00:00') : Date.now());
+                        const diffTime = Math.max(0, today.getTime() - invDate.getTime());
+                        const daysOverdue = Math.floor(diffTime / (1000 * 60 * 60 * 24));
+
+                        if (!customerAgingMap[custName]) {
+                            customerAgingMap[custName] = {
+                                customer_name: custName,
+                                total_due: 0,
+                                days_0_30: 0,
+                                days_31_60: 0,
+                                days_61_90: 0,
+                                days_90_plus: 0,
+                                invoice_count: 0
+                            };
+                        }
+
+                        const entry = customerAgingMap[custName];
+                        entry.total_due += outstanding;
+                        entry.invoice_count += 1;
+
+                        if (daysOverdue <= 30) {
+                            entry.days_0_30 += outstanding;
+                        } else if (daysOverdue <= 60) {
+                            entry.days_31_60 += outstanding;
+                        } else if (daysOverdue <= 90) {
+                            entry.days_61_90 += outstanding;
+                        } else {
+                            entry.days_90_plus += outstanding;
+                        }
+                    });
+
+                    const agingRows = Object.values(customerAgingMap);
+                    setReportRows(agingRows);
+                }
+
+                // --- 📊 TAB 3: VENDOR BALANCE DETAIL REPORT ---
+                else if (activeTab === 3) {
+                    const [vendRes, purRes, vchRes, pretRes] = await Promise.all([
+                        fetchAllPages(supabase.from('vendors').select('*')),
+                        fetchAllPages(supabase.from('supplier_purchases').select('*').order('id', { ascending: true })),
+                        fetchAllPages(supabase.from('financial_vouchers').select('*')),
+                        fetchAllPages(supabase.from('purchase_returns').select('*'))
+                    ]);
+
+                    let allVendors = vendRes.data || [];
+                    const allPurchases = purRes.data || [];
+                    const allVouchers = vchRes.data || [];
+                    const allReturns = pretRes.data || [];
+
+                    if (filters.vendor && filters.vendor.length > 0 && !filters.vendor.includes('All')) {
+                        const rawFilterList = Array.isArray(filters.vendor) ? filters.vendor : [filters.vendor];
+                        allVendors = allVendors.filter(v => rawFilterList.includes(v.vendor_name));
+                    }
+
+                    const startTimestamp = filters.dateFrom ? new Date(filters.dateFrom + 'T00:00:00').getTime() : 0;
+                    const endTimestamp = filters.dateTo ? new Date(filters.dateTo + 'T23:59:59').getTime() : Infinity;
+
+                    const compiledVendorRows = allVendors.map(vend => {
+                        const vName = (vend.vendor_name || '').trim().toLowerCase();
+
+                        const vendPurchases = allPurchases.filter(p => (p.supplier_name || p.vendor_name || '').trim().toLowerCase() === vName);
+
+                        const vendCode = String(vend.vendor_code || vend.vendorCode || vend.account_code || '').trim().toLowerCase();
+                        const vNameLower = vName.toLowerCase();
+
+                        // Match all vouchers for this vendor (PAV, PRV, VPV, CPV, BPV, JV, etc.)
+                        const vendVouchers = allVouchers.filter(v => {
+                            const vCode = String(v.account_code || v.vendor_code || v.metadata?.vendor_code || '').trim().toLowerCase();
+                            if (vendCode && (vCode === vendCode || vCode.endsWith(vendCode) || vendCode.endsWith(vCode))) {
+                                return true;
+                            }
+
+                            const vParty = String(
+                                v.supplier_name || 
+                                v.vendor_name || 
+                                v.account_title || 
+                                v.metadata?.vendor_name || 
+                                v.metadata?.party_name || 
+                                ''
+                            ).trim().toLowerCase();
+
+                            if (vNameLower && vParty) {
+                                if (vParty === vNameLower) return true;
+                                if (vNameLower.length >= 3 && vParty.includes(vNameLower)) return true;
+                                if (vParty.length >= 3 && vNameLower.includes(vParty)) return true;
+                            }
+
+                            if (Array.isArray(v.items) && v.items.length > 0) {
+                                return v.items.some((it: any) => {
+                                    const itCode = String(it.accountCode || it.account_code || '').trim().toLowerCase();
+                                    const itTitle = String(it.accountTitle || it.account_title || '').trim().toLowerCase();
+                                    if (vendCode && (itCode === vendCode || itCode.endsWith(vendCode))) return true;
+                                    if (vNameLower && (itTitle === vNameLower || (vNameLower.length >= 3 && itTitle.includes(vNameLower)))) return true;
+                                    return false;
+                                });
+                            }
+
+                            return false;
+                        });
+
+                        // Helper to calculate impact of a voucher on this vendor
+                        const getVendorVoucherImpact = (vch: any) => {
+                            const vNo = String(vch.voucher_no || '').trim().toUpperCase();
+                            const vType = String(vch.voucher_type || '').toLowerCase();
+                            const narration = String(vch.narration || vch.notes || '').toLowerCase();
+
+                            // Skip OB vouchers
+                            const isOpening = vNo.startsWith('OB-') || vNo.startsWith('OBV-') || narration.includes('opening balance');
+                            if (isOpening) {
+                                return { isOpening: true, debit: 0, credit: 0, type: 'Opening Balance Voucher', notes: '' };
+                            }
+
+                            // PAV: Purchase Amount Voucher -> Credit (Payable to vendor)
+                            if (vNo.startsWith('PAV-') || vType.includes('purchase amount')) {
+                                const amt = Number(vch.total_amount || vch.credit || 0);
+                                return {
+                                    isOpening: false,
+                                    credit: amt,
+                                    debit: 0,
+                                    type: 'Purchase Amount Voucher',
+                                    notes: vch.narration || vch.notes || 'Purchase Amount Voucher'
+                                };
+                            }
+
+                            // PRV: Purchase Return Voucher -> Debit (Reduces payable)
+                            if (vNo.startsWith('PRV-') || vType.includes('purchase return')) {
+                                const amt = Number(vch.total_amount || vch.debit || 0);
+                                return {
+                                    isOpening: false,
+                                    credit: 0,
+                                    debit: amt,
+                                    type: 'Purchase Return Voucher',
+                                    notes: vch.narration || vch.notes || 'Purchase Return Voucher'
+                                };
+                            }
+
+                            // VPV / CPV / BPV / Payment Voucher -> Debit (Reduces payable)
+                            if (vNo.startsWith('VPV-') || vNo.startsWith('CPV-') || vNo.startsWith('BPV-') || vType.includes('payment')) {
+                                const amt = Number(vch.total_amount || vch.debit || vch.amount || 0);
+                                return {
+                                    isOpening: false,
+                                    credit: 0,
+                                    debit: amt,
+                                    type: 'Payment Voucher',
+                                    notes: vch.narration || vch.notes || (vch.payment_mode ? `Paid via ${vch.payment_mode}` : 'Supplier Payout')
+                                };
+                            }
+
+                            // Multi-row items check
+                            if (Array.isArray(vch.items) && vch.items.length > 0) {
+                                let itDr = 0;
+                                let itCr = 0;
+                                vch.items.forEach((it: any) => {
+                                    const itCode = String(it.accountCode || it.account_code || '').trim().toLowerCase();
+                                    const itTitle = String(it.accountTitle || it.account_title || '').trim().toLowerCase();
+                                    const match = (vendCode && (itCode === vendCode || itCode.endsWith(vendCode))) ||
+                                                  (vNameLower && (itTitle === vNameLower || (vNameLower.length >= 3 && itTitle.includes(vNameLower))));
+                                    if (match) {
+                                        itDr += Number(it.debit || 0);
+                                        itCr += Number(it.credit || 0);
+                                    }
+                                });
+                                if (itDr > 0 || itCr > 0) {
+                                    return {
+                                        isOpening: false,
+                                        debit: itDr,
+                                        credit: itCr,
+                                        type: vch.voucher_type || 'Journal Voucher',
+                                        notes: vch.narration || vch.notes || 'Journal Entry'
+                                    };
+                                }
+                            }
+
+                            // Generic debit / credit
+                            const d = Number(vch.debit || 0);
+                            const c = Number(vch.credit || 0);
+                            if (d > 0 && c === 0) {
+                                return { isOpening: false, debit: d, credit: 0, type: vch.voucher_type || 'Payment Voucher', notes: vch.narration || vch.notes || '' };
+                            }
+                            if (c > 0 && d === 0) {
+                                return { isOpening: false, debit: 0, credit: c, type: vch.voucher_type || 'Purchase Voucher', notes: vch.narration || vch.notes || '' };
+                            }
+
+                            const tot = Number(vch.total_amount || 0);
+                            return { isOpening: false, debit: tot, credit: 0, type: vch.voucher_type || 'Payment Voucher', notes: vch.narration || vch.notes || '' };
+                        };
+
+                        const vendReturns = allReturns.filter(r => (r.supplier_name || r.vendor_name || '').trim().toLowerCase() === vNameLower);
+
+                        let openingCredit = 0; // Purchases (Payable)
+                        let openingDebit = 0;  // Payments / Debit Notes (Reduces Payable)
+
+                        const rawVendOpening = Number(
+                            vend.opening_balance !== undefined && vend.opening_balance !== null && vend.opening_balance !== ''
+                                ? vend.opening_balance
+                                : (vend.balance !== undefined && vend.balance !== null && vend.balance !== ''
+                                    ? vend.balance
+                                    : vend.current_balance || 0)
+                        );
+                        const vendNature = String(vend.balance_nature || vend.balanceNature || '').toLowerCase();
+                        if (vendNature.includes('dr') || vendNature.includes('debit')) {
+                            openingDebit += Math.abs(rawVendOpening);
+                        } else if (rawVendOpening > 0) {
+                            openingCredit += Math.abs(rawVendOpening);
+                        }
+
+                        vendPurchases.forEach(pur => {
+                            const d = pur.purchase_date || pur.created_at;
+                            const t = d ? new Date(String(d).includes('T') ? String(d) : String(d) + 'T12:00:00').getTime() : 0;
+                            if (t < startTimestamp) {
+                                const totAmt = Number(pur.total_amount || 0);
+                                const upfrontPaid = Number(pur.amount_paid || pur.paid_amount || pur.cash_amount_paid || pur.cash_paid || 0);
+                                openingCredit += totAmt;
+                                openingDebit += upfrontPaid;
+                            }
+                        });
+
+                        vendVouchers.forEach(vch => {
+                            const impact = getVendorVoucherImpact(vch);
+                            if (impact.isOpening) return;
+                            const d = vch.voucher_date || vch.created_at;
+                            const t = d ? new Date(String(d).includes('T') ? String(d) : String(d) + 'T12:00:00').getTime() : 0;
+                            if (t < startTimestamp) {
+                                openingCredit += impact.credit;
+                                openingDebit += impact.debit;
+                            }
+                        });
+
+                        vendReturns.forEach(ret => {
+                            const d = ret.return_date || ret.created_at;
+                            const t = d ? new Date(String(d).includes('T') ? String(d) : String(d) + 'T12:00:00').getTime() : 0;
+                            if (t < startTimestamp) {
+                                openingDebit += Number(ret.total_amount || 0);
+                            }
+                        });
+
+                        const openingBalance = openingCredit - openingDebit;
+
+                        let periodCredit = 0; // Purchases
+                        let periodDebit = 0;  // Payments
+                        let txCount = 0;
+
+                        vendPurchases.forEach(pur => {
+                            const d = pur.purchase_date || pur.created_at;
+                            const t = d ? new Date(String(d).includes('T') ? String(d) : String(d) + 'T12:00:00').getTime() : 0;
+                            if (t >= startTimestamp && t <= endTimestamp) {
+                                const totAmt = Number(pur.total_amount || 0);
+                                const upfrontPaid = Number(pur.amount_paid || pur.paid_amount || pur.cash_amount_paid || pur.cash_paid || 0);
+                                periodCredit += totAmt;
+                                periodDebit += upfrontPaid;
+                                txCount++;
+                            }
+                        });
+
+                        vendVouchers.forEach(vch => {
+                            const impact = getVendorVoucherImpact(vch);
+                            if (impact.isOpening) return;
+                            const d = vch.voucher_date || vch.created_at;
+                            const t = d ? new Date(String(d).includes('T') ? String(d) : String(d) + 'T12:00:00').getTime() : 0;
+                            if (t >= startTimestamp && t <= endTimestamp) {
+                                periodCredit += impact.credit;
+                                periodDebit += impact.debit;
+                                txCount++;
+                            }
+                        });
+
+                        vendReturns.forEach(ret => {
+                            const d = ret.return_date || ret.created_at;
+                            const t = d ? new Date(String(d).includes('T') ? String(d) : String(d) + 'T12:00:00').getTime() : 0;
+                            if (t >= startTimestamp && t <= endTimestamp) {
+                                periodDebit += Number(ret.total_amount || 0);
+                                txCount++;
+                            }
+                        });
+
+                        const closingBalance = openingBalance + periodCredit - periodDebit;
+
+                        // Assemble Chronological Transactions Ledger
+                        const rawTransactions: Array<{
+                            date: string;
+                            raw_date: string;
+                            type: string;
+                            refNo: string;
+                            notes: string;
+                            debit: number;
+                            credit: number;
+                        }> = [];
+
+                        // Beginning / Opening Balance line (Always shown as initial vendor ledger line)
+                        const obVendVch = vendVouchers.find(v => {
+                            const vNo = String(v.voucher_no || '').toUpperCase();
+                            const narr = String(v.narration || v.notes || '').toLowerCase();
+                            return vNo.startsWith('OB-') || vNo.startsWith('OBV-') || narr.includes('opening balance');
+                        });
+                        const obVendDateStr = obVendVch?.voucher_date || filters.dateFrom || 'Opening';
+                        const obVendRawDate = obVendVch?.voucher_date ? obVendVch.voucher_date + 'T00:00:00' : (filters.dateFrom ? filters.dateFrom + 'T00:00:00' : '1970-01-01');
+
+                        rawTransactions.push({
+                            date: obVendDateStr,
+                            raw_date: obVendRawDate,
+                            type: 'Opening Balance',
+                            refNo: obVendVch?.voucher_no || '-',
+                            notes: 'Opening Balance',
+                            debit: openingBalance < 0 ? Math.abs(openingBalance) : 0,
+                            credit: openingBalance > 0 ? openingBalance : 0,
+                        });
+
+                        vendPurchases.forEach(pur => {
+                            const d = pur.purchase_date || pur.created_at;
+                            const t = d ? new Date(String(d).includes('T') ? String(d) : String(d) + 'T12:00:00').getTime() : 0;
+                            if (t >= startTimestamp && t <= endTimestamp) {
+                                rawTransactions.push({
+                                    date: String(d).split('T')[0],
+                                    raw_date: String(d),
+                                    type: 'Purchase Bill',
+                                    refNo: pur.purchase_no || `PUR-${pur.id}`,
+                                    notes: pur.warehouse ? `Warehouse: ${pur.warehouse}` : 'Inventory Purchase',
+                                    credit: Number(pur.total_amount || 0),
+                                    debit: Number(pur.amount_paid || pur.paid_amount || pur.cash_amount_paid || pur.cash_paid || 0)
+                                });
+                            }
+                        });
+
+                        vendVouchers.forEach(vch => {
+                            const d = vch.voucher_date || vch.created_at;
+                            const t = d ? new Date(String(d).includes('T') ? String(d) : String(d) + 'T12:00:00').getTime() : 0;
+                            if (t >= startTimestamp && t <= endTimestamp) {
+                                rawTransactions.push({
+                                    date: String(d).split('T')[0],
+                                    raw_date: String(d),
+                                    type: 'Payment Voucher',
+                                    refNo: vch.voucher_no || `CPV-${vch.id}`,
+                                    notes: vch.notes || vch.narration || (vch.payment_mode ? `Paid via ${vch.payment_mode}` : 'Supplier Payout'),
+                                    credit: 0,
+                                    debit: Number(vch.total_amount || vch.amount || 0)
+                                });
+                            }
+                        });
+
+                        vendReturns.forEach(ret => {
+                            const d = ret.return_date || ret.created_at;
+                            const t = d ? new Date(String(d).includes('T') ? String(d) : String(d) + 'T12:00:00').getTime() : 0;
+                            if (t >= startTimestamp && t <= endTimestamp) {
+                                rawTransactions.push({
+                                    date: String(d).split('T')[0],
+                                    raw_date: String(d),
+                                    type: 'Purchase Return (Debit Note)',
+                                    refNo: ret.return_no || `PRTN-${ret.id}`,
+                                    notes: ret.notes || 'Goods Returned to Vendor',
+                                    credit: 0,
+                                    debit: Number(ret.total_amount || 0)
+                                });
+                            }
+                        });
+
+                        rawTransactions.sort((a, b) => new Date(a.raw_date).getTime() - new Date(b.raw_date).getTime());
+
+                        let currentRunningBal = 0;
+                        const itemizedTransactions = rawTransactions.map(tx => {
+                            currentRunningBal += (tx.credit - tx.debit);
+                            return {
+                                ...tx,
+                                runningBalance: currentRunningBal
+                            };
+                        });
+
+                        return {
+                            id: vend.id,
+                            vendor_name: vend.vendor_name,
+                            phone: vend.phone || vend.contact_number || vend.mobile || '-',
+                            address: vend.address || '-',
+                            opening_balance: openingBalance,
+                            period_credit: periodCredit, // Purchases
+                            period_debit: periodDebit,   // Payments
+                            closing_balance: closingBalance,
+                            tx_count: txCount,
+                            transactions: itemizedTransactions
+                        };
+                    });
+
+                    let finalRows = compiledVendorRows;
+                    if (filters.showZeroValues === false) {
+                        finalRows = finalRows.filter(r => r.period_credit > 0.01 || r.period_debit > 0.01 || r.tx_count > 0);
+                    }
+                    finalRows.sort((a, b) => a.vendor_name.localeCompare(b.vendor_name));
+                    setReportRows(finalRows);
+                }
+
+                // --- 📊 TAB 6: PROCUREMENT VENDOR OUTSTANDING BILLS ---
+                else if (activeTab === 6) {
+                    const { data: purchasesData, error: purchaseErr } = await fetchAllPages(
+                        supabase
+                            .from('supplier_purchases')
+                            .select('*')
+                            .order('id', { ascending: true })
+                    );
+
+                    if (purchaseErr) throw purchaseErr;
+
+                    const { data: vouchersData, error: voucherErr } = await fetchAllPages(
+                        supabase
+                            .from('financial_vouchers')
+                            .select('voucher_no, original_invoice_no, total_amount')
+                    );
+
+                    if (voucherErr) throw voucherErr;
+
+                    const { data: vendorsData } = await fetchAllPages(supabase.from('vendors').select('*'));
+
+                    let pool = purchasesData || [];
+
+                    const selectedVendors = filters.supplier || filters.vendor;
+                    if (selectedVendors && selectedVendors.length > 0 && !selectedVendors.includes('All')) {
+                        const vendorList = Array.isArray(selectedVendors) ? selectedVendors : [selectedVendors];
+                        pool = pool.filter(row => vendorList.includes(row.supplier_name || row.vendor_name));
+                    }
+
+                    if (filters.dateFrom && filters.dateTo) {
+                        const startTimestamp = new Date(filters.dateFrom + 'T00:00:00').getTime();
+                        const endTimestamp = new Date(filters.dateTo + 'T23:59:59').getTime();
+
+                        pool = pool.filter(row => {
+                            const rawRowDate = row.purchase_date || String(row.created_at || '').split('T')[0];
+                            if (!rawRowDate) return false;
+                            const rowTimestamp = new Date(String(rawRowDate).includes('T') ? String(rawRowDate) : String(rawRowDate) + 'T12:00:00').getTime();
+                            return rowTimestamp >= startTimestamp && rowTimestamp <= endTimestamp;
+                        });
+                    }
+
+                    let calculatedVendorOutstandingRows = pool.map(p => {
+                        const grossBillTotal = Number(p.total_amount || 0);
+                        const amountPaidUpfront = Number(p.amount_paid || p.paid_amount || p.cash_amount_paid || p.cash_paid || 0);
+
+                        const currentPurchaseNo = String(p.purchase_no || `PUR-0900${p.id}`).toUpperCase().trim();
+                        const rawPurchaseId = String(p.id).trim();
+
+                        const subsequentReceipts = (vouchersData || []).filter(v => {
+                            const cleanVoucherNo = String(v.voucher_no || '').toUpperCase().trim();
+                            const cleanInvoiceNo = String(v.original_invoice_no || '').toUpperCase().trim();
+
+                            return (
+                                cleanVoucherNo === currentPurchaseNo ||
+                                cleanVoucherNo.includes(currentPurchaseNo) ||
+                                cleanInvoiceNo === currentPurchaseNo ||
+                                cleanInvoiceNo.includes(currentPurchaseNo) ||
+                                cleanVoucherNo.includes(rawPurchaseId)
+                            );
+                        });
+
+                        const totalSubsequentReceiptsSum = subsequentReceipts.reduce((sum, v) => sum + Number(v.total_amount || 0), 0);
+                        const trueNetCreditDebtRemaining = Math.max(0, grossBillTotal - amountPaidUpfront - totalSubsequentReceiptsSum);
+
+                        return {
+                            ...p,
+                            gross_amount: grossBillTotal,
+                            paid_amount: amountPaidUpfront + totalSubsequentReceiptsSum,
+                            total_amount: trueNetCreditDebtRemaining
+                        };
+                    });
+
+                    // Hide fully settled bills if showZeroValues is false
+                    if (filters.showZeroValues === false) {
+                        calculatedVendorOutstandingRows = calculatedVendorOutstandingRows.filter(r => r.total_amount > 0.01);
+                    }
+
+                    // Apply sorting
+                    if (filters.sortBy === 'date_desc') {
+                        calculatedVendorOutstandingRows.sort((a, b) => new Date(b.purchase_date || b.created_at).getTime() - new Date(a.purchase_date || a.created_at).getTime());
+                    } else if (filters.sortBy === 'date_asc') {
+                        calculatedVendorOutstandingRows.sort((a, b) => new Date(a.purchase_date || a.created_at).getTime() - new Date(b.purchase_date || b.created_at).getTime());
+                    } else if (filters.sortBy === 'amount_desc') {
+                        calculatedVendorOutstandingRows.sort((a, b) => Number(b.total_amount) - Number(a.total_amount));
+                    } else if (filters.sortBy === 'amount_asc') {
+                        calculatedVendorOutstandingRows.sort((a, b) => Number(a.total_amount) - Number(b.total_amount));
+                    }
+
+                    // Add vendor opening credit balances (payables)
+                    (vendorsData || []).forEach((v: any) => {
+                        const rawBal = Number(v.current_balance !== undefined && v.current_balance !== null
+                            ? v.current_balance
+                            : (v.balance !== undefined && v.balance !== null ? v.balance : v.opening_balance || 0));
+                        const nature = String(v.balance_nature || v.balanceNature || '').toLowerCase();
+                        let effectiveBal = rawBal;
+                        if (nature.includes('dr') || nature.includes('debit')) {
+                            effectiveBal = -Math.abs(rawBal);
+                        } else if (rawBal > 0) {
+                            effectiveBal = Math.abs(rawBal);
+                        }
+
+                        if (effectiveBal > 0.5) {
+                            const vName = v.vendor_name || v.name || 'Supplier';
+                            if (selectedVendors && selectedVendors.length > 0 && !selectedVendors.includes('All') && !selectedVendors.includes(vName)) {
+                                return;
+                            }
+                            calculatedVendorOutstandingRows.unshift({
+                                id: `vend-ob-${v.id}`,
+                                purchase_no: v.vendor_code || `OB-${v.id}`,
+                                supplier_name: vName,
+                                purchase_date: v.created_at ? v.created_at.split('T')[0] : 'Opening',
+                                payment_term: 'Opening Balance',
+                                gross_amount: effectiveBal,
+                                paid_amount: 0,
+                                total_amount: effectiveBal
+                            });
+                        }
+                    });
+
+                    setReportRows(calculatedVendorOutstandingRows);
+                }
+
+                // --- 📊 TAB 4: ENTERPRISE INCOME STATEMENT / P&L ---
+                // --- 📊 TAB 4: OPERATIONAL EXPENSE STATEMENT & EXPENDITURE AUDIT ---
+                else if (activeTab === 4) {
+                    const { data: vouchers, error: vErr } = await supabase
+                        .from('financial_vouchers')
+                        .select('*')
+                        .order('id', { ascending: false });
+
+                    if (vErr) throw vErr;
+
+                    // Filter to expense vouchers (CPV, BPV, Expense or account_code starting with '5')
+                    let expPool = (vouchers || []).filter(v => {
+                        const typeStr = String(v.voucher_type || '').toLowerCase();
+                        const codeStr = String(v.account_code || '');
+                        const nameStr = String(v.account_name || '').toLowerCase();
+                        
+                        const isExpenseType = typeStr.includes('payment') || typeStr.includes('expense') || typeStr.includes('cpv') || typeStr.includes('bpv');
+                        const isExpenseCode = codeStr.startsWith('5') || codeStr.startsWith('6');
+                        const isExpenseName = nameStr.includes('expense') || nameStr.includes('rent') || nameStr.includes('salary') || nameStr.includes('salaries') || nameStr.includes('utility') || nameStr.includes('electricity') || nameStr.includes('fuel') || nameStr.includes('stationery') || nameStr.includes('freight');
+                        
+                        return isExpenseType || isExpenseCode || isExpenseName;
+                    });
+
+                    if (filters.dateFrom && filters.dateTo) {
+                        const startStr = String(filters.dateFrom).split('T')[0];
+                        const endStr = String(filters.dateTo).split('T')[0];
+
+                        expPool = expPool.filter(row => {
+                            const rawRowDate = String(row.voucher_date || row.created_at || '').split('T')[0];
+                            if (!rawRowDate) return false;
+                            return rawRowDate >= startStr && rawRowDate <= endStr;
+                        });
+                    }
+
+                    if (filters.voucherType && filters.voucherType !== 'All') {
+                        expPool = expPool.filter(row => row.voucher_type === filters.voucherType);
+                    }
+
+                    setReportRows(expPool);
+                }
+
+                // --- 📊 TAB 5: CHART OF ACCOUNTS STRUCTURAL CATALOG ---
+                else if (activeTab === 5) {
+                    let query = supabase.from('chart_of_accounts').select('*');
+                    if (filters.categoryCode && filters.categoryCode !== 'All') query = query.eq('category_code', filters.categoryCode);
+                    if (filters.controlCode && filters.controlCode !== 'All') query = query.eq('control_code', filters.controlCode);
+                    if (filters.chartOfAccountCode && filters.chartOfAccountCode !== 'All') query = query.eq('account_code', filters.chartOfAccountCode);
+
+                    const { data, error } = await fetchAllPages(query);
+                    if (error) throw error;
+                    setReportRows(data || []);
+                }
+
+                // --- 📊 TAB 11: GENERAL TRIAL BALANCE AUDIT WORKBOOK ---
+                else if (activeTab === 11) {
+                    const { data: sales } = await fetchAllPages(supabase.from('sales_invoices').select('*'));
+                    const { data: purchases } = await fetchAllPages(supabase.from('supplier_purchases').select('*'));
+                    const { data: sReturns } = await fetchAllPages(supabase.from('sales_returns').select('*'));
+                    const { data: pReturns } = await fetchAllPages(supabase.from('purchase_returns').select('*'));
+                    const { data: vouchers } = await fetchAllPages(supabase.from('financial_vouchers').select('*'));
+                    const { data: banks } = await fetchAllPages(supabase.from('banks').select('*'));
+                    const { data: products } = await fetchAllPages(supabase.from('products').select('*'));
+                    const { data: customersData } = await fetchAllPages(supabase.from('customers').select('*'));
+                    const { data: vendorsData } = await fetchAllPages(supabase.from('vendors').select('*'));
+
+                    const grossSalesSum = (sales || []).reduce((acc, s) => acc + Number(s.total_amount || 0), 0);
+                    const salesReturnsSum = (sReturns || []).reduce((acc, r) => acc + Number(r.payout_amount_paid || r.total_amount || 0), 0);
+                    const grossPurchasesSum = (purchases || []).reduce((acc, p) => acc + Number(p.total_amount || 0), 0);
+                    const purchaseReturnsSum = (pReturns || []).reduce((acc, r) => acc + Number(r.amount_received || r.total_amount || 0), 0);
+
+                    let totalReceivables = 0;
+                    (customersData || []).forEach((c: any) => {
+                        const rawBal = Number(c.currentBalance !== undefined && c.currentBalance !== null && c.currentBalance !== ''
+                            ? c.currentBalance
+                            : (c.balance !== undefined && c.balance !== null && c.balance !== '' ? c.balance : c.opening_balance || 0));
+                        const nature = String(c.balance_nature || c.balanceNature || '').toLowerCase();
+                        let effectiveBal = rawBal;
+                        if (nature.includes('cr') || nature.includes('credit')) {
+                            effectiveBal = -Math.abs(rawBal);
+                        } else if (rawBal > 0) {
+                            effectiveBal = Math.abs(rawBal);
+                        }
+                        if (effectiveBal > 0) totalReceivables += effectiveBal;
+                    });
+                    (sales || []).forEach(s => {
+                        const tot = Number(s.total_amount || 0);
+                        const paid = Number(s.cash_amount_paid || s.amount_paid || 0);
+                        if (tot > paid) totalReceivables += (tot - paid);
+                    });
+
+                    let totalPayables = 0;
+                    (vendorsData || []).forEach((v: any) => {
+                        const rawBal = Number(v.current_balance !== undefined && v.current_balance !== null
+                            ? v.current_balance
+                            : (v.balance !== undefined && v.balance !== null ? v.balance : v.opening_balance || 0));
+                        const nature = String(v.balance_nature || v.balanceNature || '').toLowerCase();
+                        let effectiveBal = rawBal;
+                        if (nature.includes('dr') || nature.includes('debit')) {
+                            effectiveBal = -Math.abs(rawBal);
+                        } else if (rawBal > 0) {
+                            effectiveBal = Math.abs(rawBal);
+                        }
+                        if (effectiveBal > 0) totalPayables += effectiveBal;
+                    });
+                    (purchases || []).forEach(p => {
+                        const tot = Number(p.total_amount || 0);
+                        const paid = Number(p.amount_paid_now || p.paid_amount || 0);
+                        if (tot > paid) totalPayables += (tot - paid);
+                    });
+
+                    let cashInflow = 0;
+                    let cashOutflow = 0;
+                    (sales || []).forEach(s => { cashInflow += Number(s.cash_amount_paid || s.amount_paid || 0); });
+                    (purchases || []).forEach(p => { cashOutflow += Number(p.amount_paid_now || p.paid_amount || 0); });
+                    (vouchers || []).forEach(v => {
+                        const amt = Number(v.total_amount || 0);
+                        const vType = String(v.voucher_type || '').toLowerCase();
+                        if (vType.includes('receipt')) cashInflow += amt;
+                        if (vType.includes('payment')) cashOutflow += amt;
+                    });
+                    const netCashBox = Math.max(0, cashInflow - cashOutflow);
+
+                    const totalBankLedgers = (banks || []).reduce((acc, b) => acc + Number(b.openingBalance || 0), 0);
+
+                    let totalInventoryValue = 0;
+                    (products || []).forEach(p => {
+                        const qty = Number(p.current_stock || 0);
+                        const price = Number(p.retail_price || p.purchase_price || 0);
+                        totalInventoryValue += qty * price;
+                    });
+
+                    const totalDebitsWithoutEquity = netCashBox + totalBankLedgers + totalReceivables + totalInventoryValue + salesReturnsSum + grossPurchasesSum;
+                    const totalCreditsWithoutEquity = totalPayables + grossSalesSum + purchaseReturnsSum;
+                    const totalEquityVal = Math.max(0, totalDebitsWithoutEquity - totalCreditsWithoutEquity);
+
+                    // --- Construct Detailed Sub-Ledgers for Each Trial Balance Head ---
+                    const cashDetails = [
+                        { name: 'Customer Sales Direct Cash Inflow', ref: 'Cash Sales', debit: cashInflow, credit: 0, balance: cashInflow },
+                        { name: 'Supplier Direct Cash Outflow / Payouts', ref: 'Purchases / Expenses', debit: 0, credit: cashOutflow, balance: -cashOutflow },
+                    ];
+
+                    const bankDetails = (banks || []).map((b: any) => ({
+                        name: `${b.bank_name || b.name || 'Corporate Bank'} (${b.account_number || '-'})`,
+                        ref: b.branch_name || b.iban || 'Main Branch',
+                        debit: Number(b.openingBalance || 0) >= 0 ? Number(b.openingBalance || 0) : 0,
+                        credit: Number(b.openingBalance || 0) < 0 ? Math.abs(Number(b.openingBalance || 0)) : 0,
+                        balance: Number(b.openingBalance || 0)
+                    }));
+
+                    const customerReceivablesMap: Record<string, number> = {};
+                    (customersData || []).forEach((c: any) => {
+                        const rawBal = Number(c.currentBalance !== undefined && c.currentBalance !== null && c.currentBalance !== ''
+                            ? c.currentBalance
+                            : (c.balance !== undefined && c.balance !== null && c.balance !== '' ? c.balance : c.opening_balance || 0));
+                        const nature = String(c.balance_nature || c.balanceNature || '').toLowerCase();
+                        let effectiveBal = rawBal;
+                        if (nature.includes('cr') || nature.includes('credit')) {
+                            effectiveBal = -Math.abs(rawBal);
+                        } else if (rawBal > 0) {
+                            effectiveBal = Math.abs(rawBal);
+                        }
+                        if (effectiveBal > 0) {
+                            const cName = c.customerName || 'General Customer';
+                            customerReceivablesMap[cName] = (customerReceivablesMap[cName] || 0) + effectiveBal;
+                        }
+                    });
+                    (sales || []).forEach(s => {
+                        const tot = Number(s.total_amount || 0);
+                        const paid = Number(s.cash_amount_paid || s.amount_paid || 0);
+                        if (tot > paid) {
+                            const cName = s.customer_name || 'Walking Customer';
+                            customerReceivablesMap[cName] = (customerReceivablesMap[cName] || 0) + (tot - paid);
+                        }
+                    });
+                    const customerReceivableDetails = Object.entries(customerReceivablesMap).map(([name, bal]) => ({
+                        name: `Debtor: ${name}`,
+                        ref: 'Unpaid Invoices',
+                        debit: bal,
+                        credit: 0,
+                        balance: bal
+                    }));
+
+                    const stockCategoryMap: Record<string, { count: number; val: number }> = {};
+                    (products || []).forEach(p => {
+                        const cat = p.category || p.parent_category || 'General Products';
+                        const qty = Number(p.current_stock || 0);
+                        const price = Number(p.retail_price || p.purchase_price || 0);
+                        if (!stockCategoryMap[cat]) stockCategoryMap[cat] = { count: 0, val: 0 };
+                        stockCategoryMap[cat].count += qty;
+                        stockCategoryMap[cat].val += qty * price;
+                    });
+                    const inventoryDetails = Object.entries(stockCategoryMap).map(([cat, info]) => ({
+                        name: `Stock Category: ${cat}`,
+                        ref: `${info.count} Units in Stock`,
+                        debit: info.val,
+                        credit: 0,
+                        balance: info.val
+                    }));
+
+                    const supplierPayablesMap: Record<string, number> = {};
+                    (purchases || []).forEach(p => {
+                        const tot = Number(p.total_amount || 0);
+                        const paid = Number(p.amount_paid_now || p.paid_amount || 0);
+                        if (tot > paid) {
+                            const sName = p.supplier_name || p.vendor_name || 'Vendor';
+                            supplierPayablesMap[sName] = (supplierPayablesMap[sName] || 0) + (tot - paid);
+                        }
+                    });
+                    const supplierPayableDetails = Object.entries(supplierPayablesMap).map(([name, bal]) => ({
+                        name: `Creditor: ${name}`,
+                        ref: 'Unsettled Bills',
+                        debit: 0,
+                        credit: bal,
+                        balance: bal
+                    }));
+
+                    const equityDetails = [
+                        { name: 'Gross Commercial Assets Valuation', ref: 'Total Assets (Dr)', debit: totalDebitsWithoutEquity, credit: 0, balance: totalDebitsWithoutEquity },
+                        { name: 'Less: Outside Operational Liabilities', ref: 'Total Liabilities (Cr)', debit: 0, credit: totalCreditsWithoutEquity, balance: -totalCreditsWithoutEquity },
+                        { name: 'Net Shareholder / Retained Equity Pool', ref: 'Net Worth', debit: 0, credit: totalEquityVal, balance: totalEquityVal }
+                    ];
+
+                    const salesDetails = [
+                        { name: 'Gross Billed Commercial Invoices', ref: `${sales?.length || 0} Invoices`, debit: 0, credit: grossSalesSum, balance: grossSalesSum }
+                    ];
+
+                    const salesReturnDetails = [
+                        { name: 'Customer Sales Returns & Adjustments', ref: `${sReturns?.length || 0} Credit Notes`, debit: salesReturnsSum, credit: 0, balance: salesReturnsSum }
+                    ];
+
+                    const purchaseDetails = [
+                        { name: 'Total Supplier Purchases Billed', ref: `${purchases?.length || 0} Bills`, debit: grossPurchasesSum, credit: 0, balance: grossPurchasesSum }
+                    ];
+
+                    const purchaseReturnDetails = [
+                        { name: 'Returned Supplier Merchandise', ref: `${pReturns?.length || 0} Debit Notes`, debit: 0, credit: purchaseReturnsSum, balance: purchaseReturnsSum }
+                    ];
+
+                    let trialBalanceRows = [
+                        { id: '1010', code: '1010', title: 'Cash Box / App Liquid Drawer', category: 'A-ASSETS', debit: netCashBox, credit: 0, details: cashDetails },
+                        { id: '1020', code: '1020', title: 'Corporate Bank Ledgers & Accounts', category: 'A-ASSETS', debit: totalBankLedgers, credit: 0, details: bankDetails },
+                        { id: '1030', code: '1030', title: 'Accounts Receivable (Customer Credit Bills)', category: 'A-ASSETS', debit: totalReceivables, credit: 0, details: customerReceivableDetails },
+                        { id: '1040', code: '1040', title: 'Merchandise Inventory Stock Valuation', category: 'A-ASSETS', debit: totalInventoryValue, credit: 0, details: inventoryDetails },
+                        { id: '2010', code: '2010', title: 'Accounts Payable (Supplier Credit Unpaid Bills)', category: 'LIABILITIES', debit: 0, credit: totalPayables, details: supplierPayableDetails },
+                        { id: '3010', code: '3010', title: 'Owner\'s Capital & Retained Earnings Pool', category: 'EQUITY', debit: 0, credit: totalEquityVal, details: equityDetails },
+                        { id: '4010', code: '4010', title: 'Gross Commercial Sales Operating Revenue', category: 'REVENUE', debit: 0, credit: grossSalesSum, details: salesDetails },
+                        { id: '4020', code: '4020', title: 'Sales Returns & Credit Allowances', category: 'CONTRA-REVENUE', debit: salesReturnsSum, credit: 0, details: salesReturnDetails },
+                        { id: '5010', code: '5010', title: 'Cost of Goods Sold & Direct Procurements', category: 'EXPENSE', debit: grossPurchasesSum, credit: 0, details: purchaseDetails },
+                        { id: '5020', code: '5020', title: 'Purchase Returns & Supplier Allowance Credits', category: 'CONTRA-EXPENSE', debit: 0, credit: purchaseReturnsSum, details: purchaseReturnDetails },
+                    ];
+
+                    if (filters.categoryCode && filters.categoryCode.length > 0 && !filters.categoryCode.includes('All')) {
+                        const cFilter = String(filters.categoryCode).trim().toLowerCase();
+                        trialBalanceRows = trialBalanceRows.filter(r => {
+                            const rCat = String(r.category).trim().toLowerCase();
+                            const rCode = String(r.code).trim().toLowerCase();
+                            return rCat.includes(cFilter) || cFilter.includes(rCat) || rCode.startsWith(cFilter);
+                        });
+                    }
+
+                    setReportRows(trialBalanceRows);
+                }
+
+                // --- 📊 TAB 7: CUSTOMER RECOVERY COLLECTION STATEMENT ---
+                else if (activeTab === 7) {
+                    let query = supabase
+                        .from('financial_vouchers')
+                        .select('*')
+                        .eq('voucher_type', 'Cash Receipt Voucher')
+                        .order('id', { ascending: true });
+
+                    if (filters.customer && filters.customer.length > 0 && !filters.customer.includes('All')) {
+                        query = query.in('customer_name', filters.customer);
+                    }
+
+                    const { data, error } = await fetchAllPages(query);
+                    if (error) throw error;
+
+                    let pool = data || [];
+
+                    if (filters.dateFrom && filters.dateTo) {
+                        const startStr = filters.dateFrom;
+                        const endStr = filters.dateTo;
+
+                        pool = pool.filter(row => {
+                            const dateRaw = row.voucher_date || row.created_at || '';
+                            if (!dateRaw) return false;
+
+                            const cleanRowStr = String(dateRaw).includes('T')
+                                ? String(dateRaw).split('T')[0]
+                                : String(dateRaw).split(' ')[0];
+
+                            return cleanRowStr >= startStr && cleanRowStr <= endStr;
+                        });
+                    }
+
+                    setReportRows(pool);
+                }
+
+                // --- 📊 TAB 8: CORPORATE VOUCHER AUDIT LOG ---
+                else if (activeTab === 8) {
+                    let query = supabase
+                        .from('financial_vouchers')
+                        .select('*')
+                        .order('id', { ascending: true });
+
+                    const { data, error } = await fetchAllPages(query);
+                    if (error) throw error;
+
+                    let pool = data || [];
+
+                    if (filters.voucherType && filters.voucherType.length > 0) {
+                        const types = Array.isArray(filters.voucherType) ? filters.voucherType : [filters.voucherType];
+                        if (!types.includes('All')) {
+                            pool = pool.filter(row => {
+                                const rowType = String(row.voucher_type || '').toLowerCase();
+                                return types.some(t => {
+                                    const vFilter = String(t).toLowerCase();
+                                    if (vFilter.includes('payment') || vFilter.includes('cpv')) {
+                                        return rowType.includes('payment') || rowType.includes('cpv');
+                                    }
+                                    if (vFilter.includes('receipt') || vFilter.includes('crv')) {
+                                        return rowType.includes('receipt') || rowType.includes('crv');
+                                    }
+                                    if (vFilter.includes('bank payment') || vFilter.includes('bpv')) {
+                                        return rowType.includes('bpv') || (rowType.includes('bank') && rowType.includes('payment'));
+                                    }
+                                    if (vFilter.includes('bank receipt') || vFilter.includes('brv')) {
+                                        return rowType.includes('brv') || (rowType.includes('bank') && rowType.includes('receipt'));
+                                    }
+                                    if (vFilter.includes('journal') || vFilter.includes('jv')) {
+                                        return rowType.includes('journal') || rowType.includes('jv');
+                                    }
+                                    return rowType.includes(vFilter) || vFilter.includes(rowType);
+                                });
+                            });
+                        }
+                    }
+
+                    if (filters.dateFrom && filters.dateTo) {
+                        const startStr = filters.dateFrom;
+                        const endStr = filters.dateTo;
+
+                        pool = pool.filter(row => {
+                            const dateRaw = row.voucher_date || row.created_at || '';
+                            if (!dateRaw) return false;
+
+                            const cleanRowStr = String(dateRaw).includes('T')
+                                ? String(dateRaw).split('T')[0]
+                                : String(dateRaw).split(' ')[0];
+
+                            return cleanRowStr >= startStr && cleanRowStr <= endStr;
+                        });
+                    }
+
+                    if (filters.sortBy === 'amount_desc') {
+                        pool.sort((a, b) => Number(b.total_amount || b.amount || 0) - Number(a.total_amount || a.amount || 0));
+                    } else if (filters.sortBy === 'amount_asc') {
+                        pool.sort((a, b) => Number(a.total_amount || a.amount || 0) - Number(b.total_amount || b.amount || 0));
+                    } else if (filters.sortBy === 'invoice_asc') {
+                        pool.sort((a, b) => String(a.voucher_no || a.id).localeCompare(String(b.voucher_no || b.id)));
+                    } else if (filters.sortBy === 'date_asc') {
+                        pool.sort((a, b) => new Date(a.voucher_date || a.created_at).getTime() - new Date(b.voucher_date || b.created_at).getTime());
+                    } else {
+                        pool.sort((a, b) => new Date(b.voucher_date || b.created_at).getTime() - new Date(a.voucher_date || a.created_at).getTime());
+                    }
+
+                    setReportRows(pool);
+                }
+
+                // --- 📊 TAB 9: DAILY CASH & BANK DAYBOOK ---
+                else if (activeTab === 9) {
+                    const [salesRes, purRes, vchRes] = await Promise.all([
+                        fetchAllPages(supabase.from('sales_invoices').select('*')),
+                        fetchAllPages(supabase.from('supplier_purchases').select('*')),
+                        fetchAllPages(supabase.from('financial_vouchers').select('*').order('id', { ascending: true }))
+                    ]);
+
+                    const allSales = salesRes.data || [];
+                    const allPurchases = purRes.data || [];
+                    const allVouchers = vchRes.data || [];
+
+                    const startTimestamp = filters.dateFrom ? new Date(filters.dateFrom + 'T00:00:00').getTime() : 0;
+                    const endTimestamp = filters.dateTo ? new Date(filters.dateTo + 'T23:59:59').getTime() : Infinity;
+
+                    let unifiedEntries: any[] = [];
+
+                    // 1. Customer Direct Cash / Upfront Paid at time of Sale
+                    allSales.forEach(s => {
+                        const paidAmt = Number(s.cash_amount_paid || s.amount_paid || s.paid_amount || 0);
+                        if (paidAmt > 0) {
+                            const d = s.sale_date || s.created_at;
+                            const t = d ? new Date(String(d).includes('T') ? String(d) : String(d) + 'T12:00:00').getTime() : 0;
+                            const cleanDate = d ? (String(d).includes('T') ? String(d).split('T')[0] : String(d).split(' ')[0]) : '';
+                            unifiedEntries.push({
+                                timestamp: t,
+                                date: cleanDate,
+                                doc_no: s.invoice_no || `INV-${String(s.id).padStart(4, '0')}`,
+                                type: 'Customer Cash Sale / Receipt',
+                                party: s.customer_name || 'Walk-in / Cash Customer',
+                                payment_mode: s.payment_method || (s.bank_account ? 'Bank' : 'Cash'),
+                                narration: `Direct sale payment received on Invoice #${s.invoice_no || s.id}`,
+                                cash_in: paidAmt,
+                                cash_out: 0
+                            });
+                        }
+                    });
+
+                    // 2. Vendor Direct Cash / Upfront Paid at time of Purchase
+                    allPurchases.forEach(p => {
+                        const paidAmt = Number(p.amount_paid || p.paid_amount || p.cash_amount_paid || p.cash_paid || 0);
+                        if (paidAmt > 0) {
+                            const d = p.purchase_date || p.created_at;
+                            const t = d ? new Date(String(d).includes('T') ? String(d) : String(d) + 'T12:00:00').getTime() : 0;
+                            const cleanDate = d ? (String(d).includes('T') ? String(d).split('T')[0] : String(d).split(' ')[0]) : '';
+                            unifiedEntries.push({
+                                timestamp: t,
+                                date: cleanDate,
+                                doc_no: p.purchase_no || p.bill_no || `PUR-${String(p.id).padStart(4, '0')}`,
+                                type: 'Supplier Purchase Payment',
+                                party: p.supplier_name || p.vendor_name || 'Vendor',
+                                payment_mode: p.payment_method || (p.bank_name ? 'Bank' : 'Cash'),
+                                narration: `Upfront payment made for Purchase Bill #${p.purchase_no || p.id}`,
+                                cash_in: 0,
+                                cash_out: paidAmt
+                            });
+                        }
+                    });
+
+                    // 3. Financial Vouchers (CRV, BRV, CPV, BPV, JV)
+                    allVouchers.forEach(v => {
+                        const d = v.voucher_date || v.created_at;
+                        const t = d ? new Date(String(d).includes('T') ? String(d) : String(d) + 'T12:00:00').getTime() : 0;
+                        const cleanDate = d ? (String(d).includes('T') ? String(d).split('T')[0] : String(d).split(' ')[0]) : '';
+                        const vType = String(v.voucher_type || v.voucherType || '').toUpperCase();
+                        const amt = Number(v.total_amount || v.amount_paid || v.amount || 0);
+
+                        if (amt > 0) {
+                            const isReceipt = vType.includes('RECEIPT') || vType.includes('CRV') || vType.includes('BRV') || vType.includes('COLLECTION');
+                            const isPayment = vType.includes('PAYMENT') || vType.includes('CPV') || vType.includes('BPV') || vType.includes('EXPENSE');
+
+                            let pMode = 'Cash';
+                            if (vType.includes('BPV') || vType.includes('BRV') || vType.includes('BANK') || v.bank_account || v.bank_name) {
+                                pMode = 'Bank';
+                            }
+
+                            const partyName = v.customer_name || v.supplier_name || v.vendor_name || v.paid_to || v.beneficiary || v.account_title || v.account_head || 'General Entry';
+
+                            unifiedEntries.push({
+                                timestamp: t,
+                                date: cleanDate,
+                                doc_no: v.voucher_no || `VCH-00${v.id}`,
+                                type: v.voucher_type || 'Financial Voucher',
+                                party: partyName,
+                                payment_mode: pMode,
+                                narration: v.narration || v.notes || v.remarks || 'Voucher transaction',
+                                cash_in: isReceipt ? amt : (!isPayment ? amt : 0),
+                                cash_out: isPayment ? amt : 0
+                            });
+                        }
+                    });
+
+                    // Sort chronologically
+                    unifiedEntries.sort((a, b) => a.timestamp - b.timestamp);
+
+                    // Filter by Daybook Date and calculate running balance with Opening B/F
+                    let openingBalance = 0;
+                    unifiedEntries.forEach(entry => {
+                        if (entry.timestamp < startTimestamp) {
+                            openingBalance += (entry.cash_in - entry.cash_out);
+                        }
+                    });
+
+                    let runningBal = openingBalance;
+                    const finalDaybookRows: any[] = [];
+
+                    // If a start date is set and there's an opening balance, show B/F row at top
+                    if (startTimestamp > 0 && Math.abs(openingBalance) > 0.001) {
+                        finalDaybookRows.push({
+                            timestamp: startTimestamp - 1,
+                            date: filters.dateFrom,
+                            doc_no: 'B/F',
+                            type: 'Opening Balance (B/F)',
+                            party: 'Cash & Bank Balance B/F',
+                            payment_mode: 'B/F',
+                            narration: 'Opening Cash & Bank balance brought forward from previous day',
+                            cash_in: openingBalance > 0 ? openingBalance : 0,
+                            cash_out: openingBalance < 0 ? Math.abs(openingBalance) : 0,
+                            balance: openingBalance,
+                            is_bf: true
+                        });
+                    }
+
+                    let periodEntries: any[] = [];
+                    unifiedEntries.forEach(entry => {
+                        if (entry.timestamp >= startTimestamp && entry.timestamp <= endTimestamp) {
+                            periodEntries.push(entry);
+                        }
+                    });
+
+                    if (filters.sortBy === 'amount_desc') {
+                        periodEntries.sort((a, b) => Math.max(b.cash_in, b.cash_out) - Math.max(a.cash_in, a.cash_out));
+                    } else if (filters.sortBy === 'amount_asc') {
+                        periodEntries.sort((a, b) => Math.max(a.cash_in, a.cash_out) - Math.max(b.cash_in, b.cash_out));
+                    } else if (filters.sortBy === 'invoice_asc') {
+                        periodEntries.sort((a, b) => String(a.doc_no || '').localeCompare(String(b.doc_no || '')));
+                    } else {
+                        periodEntries.sort((a, b) => a.timestamp - b.timestamp);
+                    }
+
+                    periodEntries.forEach(entry => {
+                        runningBal += (entry.cash_in - entry.cash_out);
+                        finalDaybookRows.push({
+                            ...entry,
+                            balance: runningBal
+                        });
+                    });
+
+                    setReportRows(finalDaybookRows);
+                }
+
+                // --- 📊 TAB 10: SALESMAN SALES & CASH COLLECTION ---
+                else if (activeTab === 10) {
+                    const { data: salesData } = await fetchAllPages(supabase.from('sales_invoices').select('*'));
+                    const { data: vouchersData } = await fetchAllPages(supabase.from('financial_vouchers').select('*'));
+
+                    let unifiedRows: any[] = [];
+
+                    (salesData || []).forEach(s => {
+                        unifiedRows.push({
+                            id: `INV-${s.id}`,
+                            doc_ref: `INV-${String(s.id).padStart(4, '0')}`,
+                            entry_type: 'Sales Invoice',
+                            salesman: s.salesman || 'Direct',
+                            customer_name: s.customer_name || 'Retail Client',
+                            raw_date: s.sale_date || String(s.created_at || '').split('T')[0],
+                            sale_amount: Number(s.total_amount || 0),
+                            collected_amount: Number(s.cash_amount_paid || s.amount_paid || 0),
+                            narration: `Commercial Invoice Sale (${s.payment_term || 'Credit'})`
+                        });
+                    });
+
+                    (vouchersData || []).forEach(v => {
+                        const vType = String(v.voucher_type || v.voucherType || '').toLowerCase();
+                        if (vType.includes('receipt') || vType.includes('crv') || vType.includes('recovery')) {
+                            unifiedRows.push({
+                                id: `REC-${v.id}`,
+                                doc_ref: v.voucher_no || `REC-${String(v.id).padStart(4, '0')}`,
+                                entry_type: 'Cash Recovery Collection',
+                                salesman: v.salesman || 'Direct Recovery',
+                                customer_name: v.customer_name || v.customerName || 'General Account',
+                                raw_date: v.voucher_date || String(v.created_at || '').split('T')[0],
+                                sale_amount: 0,
+                                collected_amount: Number(v.total_amount || v.amount_paid || v.net_collected_amount || 0),
+                                narration: v.narration || v.notes || 'Customer Recovery Collection'
+                            });
+                        }
+                    });
+
+                    if (filters.salesman && filters.salesman.length > 0 && !filters.salesman.includes('All')) {
+                        unifiedRows = unifiedRows.filter(r => String(r.salesman).toLowerCase() === String(filters.salesman).toLowerCase());
+                    }
+
+                    if (filters.dateFrom && filters.dateTo) {
+                        const startTimestamp = new Date(filters.dateFrom + 'T00:00:00').getTime();
+                        const endTimestamp = new Date(filters.dateTo + 'T23:59:59').getTime();
+                        unifiedRows = unifiedRows.filter(r => {
+                            if (!r.raw_date) return true;
+                            const t = new Date(String(r.raw_date).includes('T') ? String(r.raw_date) : String(r.raw_date) + 'T12:00:00').getTime();
+                            return t >= startTimestamp && t <= endTimestamp;
+                        });
+                    }
+
+                    setReportRows(unifiedRows);
+                }
+            } catch (err: any) {
+                console.error("Dataset Compilation Error:", err);
+                toast.error(err.message || "Failed to load audit dataset");
+            } finally {
+                setLoading(false);
+            }
+        };
+
+        compileAccountAuditingDataset();
+    }, [activeTab, JSON.stringify(filters)]);
+
+    const [exporting, setExporting] = useState(false);
+
+    const handleExportExcel = async () => {
+        await exportAccountReportToExcel({
+            reportRows,
+            activeTab,
+            activeViewMode,
+            businessName,
+            setExporting
+        });
+    };
+
+    const handleShareWhatsApp = () => {
+        const periodText = filters.dateFrom && filters.dateTo ? `${filters.dateFrom} to ${filters.dateTo}` : 'Current Period';
+        const lines = [
+            `📊 *${businessName || getBrandConfig().name}*`,
+            `💼 *Financial Account Ledger Audit Summary*`,
+            `━━━━━━━━━━━━━━━━━━━━━`,
+            `📅 *Period:* ${periodText}`,
+            `📑 *Audited Entries:* ${reportRows.length}`,
+            `━━━━━━━━━━━━━━━━━━━━━`,
+            `_Automated Financial Accounts Ledger_`
+        ];
+        window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(lines.join('\n'))}`, '_blank');
+    };
+
+    if (loading) return <div className="flex h-64 items-center justify-center"><Spinner /></div>;
+    return (
+        <div className={`w-full bg-white dark:bg-boxdark text-black dark:text-white ${embedded ? 'p-0 min-h-0' : 'p-6 min-h-screen'} space-y-6 text-xs print:p-0 print:m-0 print:bg-white print:text-black print:min-h-0 print:h-auto`}>
+            <style dangerouslySetInnerHTML={{
+                __html: `
+        @media print {
+          @page { size: landscape; margin: 6mm 6mm; }
+          body, html { height: auto !important; min-height: 0 !important; overflow: visible !important; background: white !important; margin: 0 !important; padding: 0 !important; }
+          body * { visibility: hidden !important; }
+          .print-root-container, .print-root-container * {
+            visibility: visible !important;
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
+          }
+          .print-root-container {
+            position: static !important;
+            width: 100% !important;
+            height: auto !important;
+            min-height: 0 !important;
+            overflow: visible !important;
+            background: white !important;
+            padding: 0 !important;
+            margin: 0 !important;
+            font-size: 15px !important;
+            color: #000000 !important;
+          }
+          aside, header, nav, footer, .print-hidden-element, button { display: none !important; visibility: hidden !important; }
+          table {
+            width: 100% !important;
+            table-layout: fixed !important;
+            box-sizing: border-box !important;
+            border-collapse: collapse !important;
+            border: 1.5px solid black !important;
+            page-break-inside: auto !important;
+            break-inside: auto !important;
+          }
+          th {
+            font-size: 13.5px !important;
+            font-weight: 800 !important;
+            padding: 5px 3px !important;
+            color: #000000 !important;
+            background-color: #f3f4f6 !important;
+            border: 1px solid #000000 !important;
+            white-space: normal !important;
+            word-break: normal !important;
+            line-height: 1.2 !important;
+            vertical-align: middle !important;
+          }
+          td {
+            font-size: 14px !important;
+            font-weight: 700 !important;
+            padding: 6px 4px !important;
+            color: #000000 !important;
+            border: 1px solid #374151 !important;
+          }
+          tfoot td {
+            font-size: 14.5px !important;
+            font-weight: 900 !important;
+            padding: 6px 4px !important;
+            color: #000000 !important;
+            border: 1.5px solid #000000 !important;
+            white-space: nowrap !important;
+          }
+          tr { page-break-inside: avoid !important; break-inside: avoid !important; }
+          thead { display: table-header-group !important; }
+          tfoot { display: table-footer-group !important; }
+          .break-inside-avoid { break-inside: avoid !important; page-break-inside: avoid !important; }
+        }
+      `}} />
+
+            <div className="print-root-container w-full bg-white p-4 space-y-6 print:p-0 print:space-y-4">
+                <AccountReportHeader
+                    navigate={navigate}
+                    activeTab={activeTab}
+                    activeViewMode={activeViewMode}
+                    handleViewModeChange={handleViewModeChange}
+                    exporting={exporting}
+                    handleExportExcel={handleExportExcel}
+                    businessName={businessName}
+                    filters={filters}
+                    filteredRowsLength={filteredRows.length}
+                    currentPage={currentPage}
+                    pageSize={pageSize}
+                    setCurrentPage={setCurrentPage}
+                    setPageSize={setPageSize}
+                />
+
+                <div className="w-full overflow-x-auto">
+                    {activeTab === 1 && (
+                        <CustomerLedgerReportTable
+                            paginatedRows={paginatedRows}
+                            startIndex={startIndex}
+                            reportRows={reportRows}
+                        />
+                    )}
+
+                    {(activeTab === 2 || activeTab === 6) && (
+                        <MasterLedgerSummaryTable
+                            activeTab={activeTab}
+                            paginatedRows={paginatedRows}
+                            startIndex={startIndex}
+                            isPrinting={isPrinting}
+                            pageSize={pageSize}
+                            reportRows={reportRows}
+                        />
+                    )}
+
+                    {activeTab === 3 && (
+                        <VendorBalanceDetailTable
+                            paginatedRows={paginatedRows}
+                            startIndex={startIndex}
+                            expandedCustomerIds={expandedCustomerIds}
+                            isPrinting={isPrinting}
+                            pageSize={pageSize}
+                            reportRows={reportRows}
+                        />
+                    )}
+
+                    {(activeTab === 4 || activeTab === 5) && (
+                        <ExpenseAuditStatementTable
+                            activeTab={activeTab}
+                            paginatedRows={paginatedRows}
+                            startIndex={startIndex}
+                            reportRows={reportRows}
+                            isPrinting={isPrinting}
+                            pageSize={pageSize}
+                            currentPage={currentPage}
+                        />
+                    )}
+
+                    {activeTab === 7 && (
+                        <RecoveryCollectionTable
+                            paginatedRows={paginatedRows}
+                            startIndex={startIndex}
+                            reportRows={reportRows}
+                            isPrinting={isPrinting}
+                            pageSize={pageSize}
+                        />
+                    )}
+
+                    {activeTab === 8 && (
+                        <UnifiedVouchersJournalTable
+                            paginatedRows={paginatedRows}
+                            startIndex={startIndex}
+                            filters={filters}
+                            isPrinting={isPrinting}
+                            pageSize={pageSize}
+                            reportRows={reportRows}
+                        />
+                    )}
+
+                    {activeTab === 9 && (
+                        <DailyDaybookTable
+                            paginatedRows={paginatedRows}
+                            startIndex={startIndex}
+                            reportRows={reportRows}
+                            isPrinting={isPrinting}
+                            pageSize={pageSize}
+                        />
+                    )}
+
+                    {activeTab === 10 && (
+                        <SalesmanCollectionTable
+                            paginatedRows={paginatedRows}
+                            startIndex={startIndex}
+                            isPrinting={isPrinting}
+                            pageSize={pageSize}
+                            reportRows={reportRows}
+                        />
+                    )}
+
+                    {activeTab === 11 && (
+                        <TrialBalanceTable
+                            filteredRows={filteredRows}
+                            activeViewMode={activeViewMode}
+                            toggleAllCustomerDetails={toggleAllCustomerDetails}
+                            expandedCustomerIds={expandedCustomerIds}
+                        />
+                    )}
+
+                    {activeTab === 12 && (
+                        <AgingMatrixTable
+                            paginatedRows={paginatedRows}
+                            startIndex={startIndex}
+                            isPrinting={isPrinting}
+                            pageSize={pageSize}
+                            reportRows={reportRows}
+                        />
+                    )}
+
+                    {activeTab === 13 && (
+                        <CustomerBalanceDetailTable
+                            paginatedRows={paginatedRows}
+                            startIndex={startIndex}
+                            toggleAllCustomerDetails={toggleAllCustomerDetails}
+                            expandedCustomerIds={expandedCustomerIds}
+                            toggleCustomerExpanded={toggleCustomerExpanded}
+                            isPrinting={isPrinting}
+                            pageSize={pageSize}
+                            reportRows={reportRows}
+                        />
+                    )}
+
+                    {reportRows.length === 0 && (
+                        <div className="p-12 text-center border font-bold italic text-gray-400 bg-gray-50/50 rounded-sm">
+                            No structural financial transaction records discovered matching chosen selection tokens.
+                        </div>
+                    )}
+                </div>
+
+                {activeTab !== 4 && (
+                    <ReportPagination
+                        totalItems={filteredRows.length}
+                        currentPage={currentPage}
+                        pageSize={pageSize}
+                        onPageChange={setCurrentPage}
+                        onPageSizeChange={(newSize) => {
+                            setPageSize(newSize);
+                            setCurrentPage(1);
+                        }}
+                    />
+                )}
+
+                <AccountReportFooter businessName={businessName} />
+            </div>
+        </div>
+    );
+};
+
+export default AccountReportPrint;
