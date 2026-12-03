@@ -480,7 +480,7 @@ const PermissionTreeEditor: React.FC<{
                         key={child.id}
                         className={`p-2.5 rounded-xl border transition flex items-center justify-between gap-3 ${
                           perm.hasAccess
-                            ? 'bg-emerald-50/70 dark:bg-emerald-950/20 border-emerald-300/80 dark:border-emerald-800/60'
+                            ? 'bg-slate-50/80 dark:bg-slate-900/40 border-slate-300 dark:border-slate-700'
                             : 'bg-white dark:bg-boxdark border-stroke dark:border-strokedark'
                         }`}
                       >
@@ -523,12 +523,8 @@ const PermissionTreeEditor: React.FC<{
                     <div
                       key={child.id}
                       className={`p-2.5 rounded-xl border transition space-y-2 ${
-                        perm.level === 'full'
-                          ? 'bg-emerald-50/40 dark:bg-emerald-950/15 border-emerald-300/80 dark:border-emerald-800/60'
-                          : perm.level === 'view'
-                          ? 'bg-sky-50/40 dark:bg-sky-950/15 border-sky-300/80 dark:border-sky-800/60'
-                          : perm.level === 'custom'
-                          ? 'bg-amber-50/40 dark:bg-amber-950/15 border-amber-300/80 dark:border-amber-800/60'
+                        perm.level !== 'none'
+                          ? 'bg-slate-50/80 dark:bg-slate-900/40 border-slate-300 dark:border-slate-700'
                           : 'bg-white dark:bg-boxdark border-stroke dark:border-strokedark'
                       }`}
                     >

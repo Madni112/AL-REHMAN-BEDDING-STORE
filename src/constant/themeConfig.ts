@@ -39,7 +39,7 @@ export const PRESET_THEME_COLORS: ThemeColor[] = [
   { name: 'Pitch Black', hex: '#000000' },
 ];
 
-export const DEFAULT_THEME_COLOR = '#2563EB'; // Cobalt / Electric Blue for Modern SaaS look
+export const DEFAULT_THEME_COLOR = '#4F46E5'; // Royal Indigo for Al Rehman Bedding Store
 
 export type SidebarThemeMode = 'light' | 'dark' | 'navy' | 'emerald' | 'charcoal';
 
