@@ -535,8 +535,8 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
               return isMatch;
             });
 
-            // If at least one sub-page is permitted, render the parent category with ONLY allowed sub-pages
-            if (filteredChildren.length > 0) {
+            // If at least one visible sub-page is permitted, render the parent category with ONLY allowed sub-pages
+            if (filteredChildren.some((c: any) => !c.hideFromSidebar)) {
               return { ...route, children: filteredChildren };
             }
             // If zero sub-pages are permitted under this category, hide the entire category header

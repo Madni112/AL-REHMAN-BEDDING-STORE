@@ -169,6 +169,14 @@ export const PERMISSION_TREE: PermissionNode[] = [
     ],
   },
   {
+    id: 'manufacturing',
+    label: 'Manufacturing',
+    children: [
+      { id: '/Manufacturing/list', label: 'Bill of Materials (BOM)' },
+      { id: '/Manufacturing/production-orders', label: 'Production Orders (Work Orders)' },
+    ],
+  },
+  {
     id: 'accounts',
     label: 'Accounts',
     children: [
