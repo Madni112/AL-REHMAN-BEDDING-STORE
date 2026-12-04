@@ -458,11 +458,15 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       )
     );
 
+    const hasExplicitModules = Array.isArray(currentAllowed) && currentAllowed.length > 0 && !currentAllowed.map(m => String(m).toLowerCase()).includes('all');
+
     if (
-      isMasterDeveloper ||
-      role === 'Super Admin' ||
-      (role && role.toLowerCase().includes('admin')) ||
-      (currentAllowed && currentAllowed.map(m => String(m).toLowerCase()).includes('all'))
+      !hasExplicitModules && (
+        isMasterDeveloper ||
+        role === 'Super Admin' ||
+        (role && role.toLowerCase().includes('admin')) ||
+        (currentAllowed && currentAllowed.map(m => String(m).toLowerCase()).includes('all'))
+      )
     ) {
       return routes;
     }

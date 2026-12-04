@@ -145,10 +145,10 @@ export const PERMISSION_TREE: PermissionNode[] = [
     id: 'pos',
     label: 'Point of Sale (POS)',
     children: [
-      { id: '/pos/terminal', label: 'POS Terminal' },
-      { id: '/pos/register', label: 'POS Shift Register' },
-      { id: '/pos/hold-orders', label: 'Hold Orders Queue' },
-      { id: '/pos/barcode-generator', label: 'Barcode Generator' },
+      { id: '/pos/terminals', label: 'Register Terminals & Counters' },
+      { id: '/pos/orders', label: 'POS Orders & Receipts' },
+      { id: '/pos/shifts', label: 'Cash Drawer / Shifts' },
+      { id: '/pos/catalog', label: 'POS Store Catalog' },
     ],
   },
   {
