@@ -530,8 +530,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
               const isMatch =
                 matchesPath(childPath) ||
-                lowerAllowed.includes(childLabel) ||
-                lowerAllowed.some(m => m.includes(childLabel) || childLabel.includes(m));
+                lowerAllowed.includes(childLabel);
 
               return isMatch;
             });
