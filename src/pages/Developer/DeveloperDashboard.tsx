@@ -1318,13 +1318,27 @@ const DeveloperDashboard: React.FC = () => {
     }
   };
 
+  const getPresetModules = (presetKey: string): string[] => {
+    if (presetKey === 'Super Admin') {
+      const allIds: string[] = [];
+      PERMISSION_TREE.forEach(node => {
+        allIds.push(node.id);
+        if (node.children) {
+          node.children.forEach(c => allIds.push(c.id));
+        }
+      });
+      return Array.from(new Set(allIds));
+    }
+    return ROLE_PRESETS[presetKey]?.modules || [];
+  };
+
   const applyRolePresetToNew = (presetKey: string) => {
     const preset = ROLE_PRESETS[presetKey];
     if (preset) {
       setNewEmployee(prev => ({
         ...prev,
         role: presetKey,
-        modules: preset.modules,
+        modules: getPresetModules(presetKey),
       }));
       toast.success(`Loaded "${preset.name}" permission template`);
     }
@@ -1334,7 +1348,7 @@ const DeveloperDashboard: React.FC = () => {
     const preset = ROLE_PRESETS[presetKey];
     if (preset) {
       setEditRole(presetKey);
-      setEditModules(preset.modules);
+      setEditModules(getPresetModules(presetKey));
       toast.success(`Applied "${preset.name}" permissions`);
     }
   };
