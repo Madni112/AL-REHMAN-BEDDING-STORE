@@ -293,6 +293,8 @@ const PermissionTreeEditor: React.FC<{
   availableLocations?: any[];
 }> = ({ selectedIds, onChange, allowedLocations = [], onLocationsChange, availableLocations = [] }) => {
   const [openLocationPill, setOpenLocationPill] = useState<Record<string, boolean>>({});
+  const [activeGroupId, setActiveGroupId] = useState<string>(PERMISSION_TREE[0]?.id || 'dashboards');
+  const [searchQuery, setSearchQuery] = useState<string>('');
   const [expandedNodes, setExpandedNodes] = useState<Record<string, boolean>>({
     dashboards: true,
     crm: true,
@@ -383,11 +385,92 @@ const PermissionTreeEditor: React.FC<{
     onChange(nextIds);
   };
 
+  const q = searchQuery.trim().toLowerCase();
+  const visibleNodes = q
+    ? PERMISSION_TREE.map(node => {
+        const nodeMatches = node.label.toLowerCase().includes(q);
+        const matchedChildren = (node.children || []).filter(c => c.label.toLowerCase().includes(q));
+        if (nodeMatches) return node;
+        if (matchedChildren.length > 0) return { ...node, children: matchedChildren };
+        return null;
+      }).filter(Boolean) as PermissionNode[]
+    : PERMISSION_TREE.filter(node => node.id === activeGroupId);
+
   return (
-    <div className="space-y-3 max-h-[520px] overflow-y-auto pr-1">
-      {PERMISSION_TREE.map(node => {
-        const hasChildren = Boolean(node.children && node.children.length > 0);
-        const isExpanded = expandedNodes[node.id];
+    <div className="space-y-3">
+      {/* SEARCH BAR */}
+      <div className="relative">
+        <input
+          type="text"
+          value={searchQuery}
+          onChange={e => setSearchQuery(e.target.value)}
+          placeholder="Search modules or pages (e.g. Sales, Invoice, Stock)..."
+          className="w-full rounded-xl border border-stroke dark:border-strokedark bg-white dark:bg-boxdark px-3.5 py-2 pr-8 text-xs text-black dark:text-white placeholder-gray-400 focus:border-primary focus:outline-none"
+        />
+        {searchQuery && (
+          <button
+            type="button"
+            onClick={() => setSearchQuery('')}
+            className="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs font-bold text-gray-400 hover:text-black dark:hover:text-white cursor-pointer"
+          >
+            ✕
+          </button>
+        )}
+      </div>
+
+      {/* SPLIT-PANE LAYOUT */}
+      <div className="grid grid-cols-1 md:grid-cols-12 gap-3">
+        {/* LEFT PANE: MODULE LIST */}
+        <div className="md:col-span-4 space-y-1 max-h-[460px] overflow-y-auto pr-1">
+          {PERMISSION_TREE.map(node => {
+            const childIds = (node.children || []).map(c => c.id);
+            const activeCount = childIds.length > 0
+              ? childIds.filter(id => getModulePermissions(selectedIds, id).hasAccess).length
+              : (getModulePermissions(selectedIds, node.id).hasAccess ? 1 : 0);
+            const totalCount = childIds.length > 0 ? childIds.length : 1;
+            const isSelected = !q && activeGroupId === node.id;
+
+            return (
+              <button
+                key={node.id}
+                type="button"
+                onClick={() => {
+                  setSearchQuery('');
+                  setActiveGroupId(node.id);
+                }}
+                className={`w-full text-left px-3 py-2 rounded-xl border text-xs font-semibold flex items-center justify-between gap-2 transition cursor-pointer ${
+                  isSelected
+                    ? 'bg-primary text-white border-primary shadow-xs'
+                    : 'bg-white dark:bg-boxdark border-stroke dark:border-strokedark text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-meta-4/50'
+                }`}
+              >
+                <span className="truncate">{node.label}</span>
+                <span
+                  className={`text-[10px] px-1.5 py-0.5 rounded-full font-mono shrink-0 ${
+                    isSelected
+                      ? 'bg-white/20 text-white'
+                      : activeCount > 0
+                      ? 'bg-primary/10 text-primary'
+                      : 'bg-gray-100 dark:bg-meta-4 text-gray-500'
+                  }`}
+                >
+                  {activeCount}/{totalCount}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+
+        {/* RIGHT PANE: SELECTED MODULE OR SEARCH RESULTS */}
+        <div className="md:col-span-8 space-y-3 max-h-[460px] overflow-y-auto pr-1">
+          {visibleNodes.length === 0 && (
+            <div className="p-6 text-center text-xs text-gray-400 rounded-xl border border-dashed border-stroke dark:border-strokedark">
+              No modules or pages match "{searchQuery}".
+            </div>
+          )}
+          {visibleNodes.map(node => {
+            const hasChildren = Boolean(node.children && node.children.length > 0);
+            const isExpanded = q ? true : (expandedNodes[node.id] ?? true);
 
         if (!hasChildren) {
           const perm = getModulePermissions(selectedIds, node.id);
@@ -748,6 +831,8 @@ const PermissionTreeEditor: React.FC<{
           </div>
         );
       })}
+        </div>
+      </div>
     </div>
   );
 };
