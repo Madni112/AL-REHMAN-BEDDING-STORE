@@ -421,7 +421,7 @@ const PermissionTreeEditor: React.FC<{
       {/* SPLIT-PANE LAYOUT */}
       <div className="grid grid-cols-1 md:grid-cols-12 gap-3">
         {/* LEFT PANE: MODULE LIST */}
-        <div className="md:col-span-4 space-y-1 max-h-[600px] overflow-y-auto pr-1">
+        <div className="md:col-span-4 space-y-1">
           {PERMISSION_TREE.map(node => {
             const childIds = (node.children || []).map(c => c.id);
             const activeCount = childIds.length > 0
@@ -462,7 +462,7 @@ const PermissionTreeEditor: React.FC<{
         </div>
 
         {/* RIGHT PANE: SELECTED MODULE OR SEARCH RESULTS */}
-        <div className="md:col-span-8 space-y-3 max-h-[600px] overflow-y-auto pr-1">
+        <div className="md:col-span-8 space-y-3">
           {visibleNodes.length === 0 && (
             <div className="p-6 text-center text-xs text-gray-400 rounded-xl border border-dashed border-stroke dark:border-strokedark">
               No modules or pages match "{searchQuery}".
