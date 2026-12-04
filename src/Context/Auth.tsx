@@ -106,14 +106,8 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   });
   const navigate = useNavigate();
 
-  // Initialize allowedModules
-  const [allowedModules, setAllowedModules] = useState<string[] | null>(() => {
-    try {
-      const cached = localStorage.getItem('zac_user_modules');
-      if (cached) return JSON.parse(cached);
-    } catch (_) {}
-    return ROLE_PRESETS['Super Admin'].modules;
-  });
+  // Initialize allowedModules as null so permissions are always verified from Supabase DB
+  const [allowedModules, setAllowedModules] = useState<string[] | null>(null);
 
   const [allowedSettings, setAllowedSettings] = useState<string[] | null>(() => {
     try {
@@ -435,17 +429,8 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const getRoleBasedRoutes = () => {
     let routes = RoleRoutes.adminRoutes;
 
-    // Determine current effective modules (from state or cached per tenant)
-    let currentAllowed = allowedModules;
-    if (!currentAllowed && typeof window !== 'undefined') {
-      const portal = detectPortalTenant() || tenantId;
-      if (portal) {
-        try {
-          const cached = localStorage.getItem(`nht_modules_${portal}`);
-          if (cached) currentAllowed = JSON.parse(cached);
-        } catch (_) {}
-      }
-    }
+    // Always use live allowedModules fetched from Supabase DB (never stale localStorage)
+    const currentAllowed = allowedModules;
 
     // Master developer and Super Admin full access bypass - allows ALL pages
     const isMasterDeveloper = Boolean(
