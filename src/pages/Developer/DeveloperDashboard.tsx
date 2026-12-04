@@ -90,7 +90,7 @@ export interface PermissionNode {
 export const PERMISSION_TREE: PermissionNode[] = [
   {
     id: 'dashboards',
-    label: 'Home & Core Dashboards',
+    label: 'Dashboard',
     children: [
       { id: '/', label: 'Home (Operations & Quick Launchpad)' },
       { id: '/dashboard', label: 'Executive BI & Deep Analytics' },
@@ -100,7 +100,7 @@ export const PERMISSION_TREE: PermissionNode[] = [
   },
   {
     id: 'crm',
-    label: 'CRM & Customer Inquiries',
+    label: 'CRM',
     children: [
       { id: '/crm/leads', label: 'Leads & Demand Capture' },
       { id: '/crm/quotations', label: 'Quotations' },
@@ -113,7 +113,7 @@ export const PERMISSION_TREE: PermissionNode[] = [
   },
   {
     id: 'sales',
-    label: 'Sales Operations',
+    label: 'Sales',
     children: [
       { id: '/Sales/Invoice/List', label: 'Sales Invoices' },
       { id: '/sales/orders', label: 'Sales Orders' },
@@ -127,7 +127,7 @@ export const PERMISSION_TREE: PermissionNode[] = [
   },
   {
     id: 'purchase',
-    label: 'Purchase & Vendor Procurement',
+    label: 'Purchase',
     children: [
       { id: '/Purchase/Purchases/List', label: 'Supplier Purchases (PO & Invoices)' },
       { id: '/purchase/orders', label: 'Purchase Orders' },
@@ -143,7 +143,7 @@ export const PERMISSION_TREE: PermissionNode[] = [
   },
   {
     id: 'pos',
-    label: 'POS (Point of Sale)',
+    label: 'Point of Sale (POS)',
     children: [
       { id: '/pos/terminal', label: 'POS Terminal' },
       { id: '/pos/register', label: 'POS Shift Register' },
@@ -153,7 +153,7 @@ export const PERMISSION_TREE: PermissionNode[] = [
   },
   {
     id: 'inventory',
-    label: 'Inventory, Stock & Warehouses',
+    label: 'Inventory',
     children: [
       { id: '/inventory/warehouse-terminal', label: 'Warehouse Terminal' },
       { id: '/Administration/Products/List', label: 'Item Master / Products' },
@@ -170,7 +170,7 @@ export const PERMISSION_TREE: PermissionNode[] = [
   },
   {
     id: 'accounts',
-    label: 'Accounts & Finance',
+    label: 'Accounts',
     children: [
       { id: '/Registration/Chart-of-Account/List', label: 'Chart of Accounts' },
       { id: '/Registration/Vouchers/List', label: 'Financial Vouchers' },
@@ -183,7 +183,7 @@ export const PERMISSION_TREE: PermissionNode[] = [
   },
   {
     id: 'locations_group',
-    label: 'Locations & Logistics',
+    label: 'Locations',
     children: [
       { id: '/Administration/Locations/List', label: 'Assigned Locations / Warehouses' },
       { id: '/Administration/StockTransfer/List', label: 'Inter-Warehouse Stock Transfers' },
@@ -194,7 +194,7 @@ export const PERMISSION_TREE: PermissionNode[] = [
   },
   {
     id: 'administration',
-    label: 'Classification & Settings',
+    label: 'Administration',
     children: [
       { id: '/Administration/Categories/List', label: 'Categories' },
       { id: '/administration/subcategories', label: 'Sub-Categories' },
@@ -207,7 +207,7 @@ export const PERMISSION_TREE: PermissionNode[] = [
   },
   {
     id: 'reports',
-    label: 'Reports & Analytics',
+    label: 'Reports',
     children: [
       { id: '/Reports/Reports-Dashboard', label: 'Reports Dashboard' },
       { id: '/Reports/Sales-Report', label: 'Sales Reports' },
@@ -220,7 +220,7 @@ export const PERMISSION_TREE: PermissionNode[] = [
   },
   {
     id: 'hr',
-    label: 'Human Resources (HR)',
+    label: 'Human Resources',
     children: [
       { id: '/Human-Resources/Employees', label: 'Employees Directory' },
       { id: '/Human-Resources/Attendance', label: 'Daily Attendance Sheet' },
