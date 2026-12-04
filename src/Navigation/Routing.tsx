@@ -177,14 +177,6 @@ function Navigation() {
         path="/pos/terminal"
         element={<Navigate to="/pos1" replace />}
       />
-      <Route
-        path="/pos/:posSlug"
-        element={<POSLogin />}
-      />
-      <Route
-        path="/pos"
-        element={<Navigate to="/pos1" replace />}
-      />
 
       {/* 4. SETTINGS & PREFERENCES */}
       <Route
