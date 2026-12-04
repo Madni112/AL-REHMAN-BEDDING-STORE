@@ -345,6 +345,24 @@ export const adminRoutes = [
     ],
   },
   {
+    label: 'CRM',
+    icon: MdPeople,
+    children: [
+      {
+        label: 'Quotations',
+        path: '/crm/quotations',
+        component: <QuotationList />,
+        icon: MdDescription,
+      },
+      {
+        label: 'Follow-ups',
+        path: '/crm/follow-ups',
+        component: <FollowUpReminderList />,
+        icon: MdEventNote,
+      },
+    ],
+  },
+  {
     label: 'Purchase',
     icon: MdLaptop,
     children: [
