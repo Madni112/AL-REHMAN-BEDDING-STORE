@@ -17,7 +17,7 @@ interface SidebarProps {
 }
 
 const Sidebar = ({ sidebarOpen, setSidebarOpen }: SidebarProps) => {
-  const { getRoleBasedRoutes, logout, userEmail } = useAuth();
+  const { getRoleBasedRoutes, logout, userEmail, allowedModules } = useAuth();
   const { isRTL } = useLanguage();
   const roleRoutes = getRoleBasedRoutes();
   const location = useLocation();
@@ -137,12 +137,20 @@ const Sidebar = ({ sidebarOpen, setSidebarOpen }: SidebarProps) => {
       {/* Navigation List */}
       <div className="flex-1 overflow-y-auto no-scrollbar py-3 px-3">
         <ul className="flex flex-col gap-1.5">
-          {roleRoutes.filter((item: any) => item && !item.hideFromSidebar).map((item: any, idx: number) => (
-            <SidebarItem
-              key={idx}
-              item={item}
-              pathname={pathname}
-              sidebarOpen={sidebarOpen}
+          {allowedModules === null ? (
+            Array.from({ length: 8 }).map((_, i) => (
+              <li key={`skel-${i}`} className="flex items-center gap-3 px-3 py-2.5 rounded-xl animate-pulse">
+                <div className="w-4 h-4 rounded bg-white/15 shrink-0" />
+                {sidebarOpen && <div className="h-3 rounded bg-white/15 flex-1" style={{ width: `${60 + (i % 3) * 15}%` }} />}
+              </li>
+            ))
+          ) : (
+            roleRoutes.filter((item: any) => item && !item.hideFromSidebar).map((item: any, idx: number) => (
+              <SidebarItem
+                key={idx}
+                item={item}
+                pathname={pathname}
+                sidebarOpen={sidebarOpen}
               setSidebarOpen={setSidebarOpen}
               isMobile={isMobile}
               hideModal={hideModal}
@@ -156,7 +164,8 @@ const Sidebar = ({ sidebarOpen, setSidebarOpen }: SidebarProps) => {
               masterPreset={masterPreset}
               isTheme2={isTheme2}
             />
-          ))}
+          ))
+          )}
 
           {/* Settings Button */}
           <li className="w-full mt-2">
