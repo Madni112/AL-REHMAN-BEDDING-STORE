@@ -332,7 +332,11 @@ function Navigation() {
       <Route path="/tenant-:slug" element={<Navigate to="/dashboard" replace />} />
 
       {/* 5.5. DYNAMIC POS COUNTER DIRECT URL (e.g. /pos1, /pos2) */}
-      <Route path="/:posSlug" element={<POSLogin />} />
+      <Route path="/pos1" element={<POSLogin />} />
+      <Route path="/pos2" element={<POSLogin />} />
+      <Route path="/pos3" element={<POSLogin />} />
+      <Route path="/pos4" element={<POSLogin />} />
+      <Route path="/pos5" element={<POSLogin />} />
 
       {/* 6. 404 NOT FOUND */}
       <Route
