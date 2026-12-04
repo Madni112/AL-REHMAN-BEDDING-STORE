@@ -136,7 +136,11 @@ export const EditEmployeeModal: React.FC<EditEmployeeModalProps> = ({
               </span>
               <div className="flex flex-wrap gap-2">
                 {Object.entries(ROLE_PRESETS).map(([key, preset]) => {
-                  const isActive = editRole === key;
+                  const isActive =
+                    Array.isArray(preset.modules) &&
+                    preset.modules.length > 0 &&
+                    preset.modules.every((m: string) => editModules.includes(m)) &&
+                    editModules.length === preset.modules.length;
                   return (
                     <button
                       type="button"
