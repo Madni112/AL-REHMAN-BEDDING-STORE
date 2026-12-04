@@ -135,17 +135,24 @@ export const EditEmployeeModal: React.FC<EditEmployeeModalProps> = ({
                 <MdLayers /> Fast Role Preset Overrides
               </span>
               <div className="flex flex-wrap gap-2">
-                {Object.entries(ROLE_PRESETS).map(([key, preset]) => (
-                  <button
-                    type="button"
-                    key={key}
-                    onClick={() => applyRolePresetToEdit(key)}
-                    className="text-xs px-3 py-1.5 rounded-xl border border-stroke dark:border-strokedark bg-white dark:bg-boxdark font-bold hover:border-emerald-500 transition cursor-pointer flex items-center gap-1.5"
-                  >
-                    <span>{preset.icon}</span>
-                    <span>{key}</span>
-                  </button>
-                ))}
+                {Object.entries(ROLE_PRESETS).map(([key, preset]) => {
+                  const isActive = editRole === key;
+                  return (
+                    <button
+                      type="button"
+                      key={key}
+                      onClick={() => applyRolePresetToEdit(key)}
+                      className={`text-xs px-3 py-1.5 rounded-xl border font-bold transition cursor-pointer flex items-center gap-1.5 ${
+                        isActive
+                          ? 'bg-primary text-white border-primary shadow-xs'
+                          : 'border-stroke dark:border-strokedark bg-white dark:bg-boxdark hover:border-primary/60'
+                      }`}
+                    >
+                      <span>{preset.icon}</span>
+                      <span>{key}</span>
+                    </button>
+                  );
+                })}
               </div>
             </div>
 
