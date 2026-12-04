@@ -49,7 +49,7 @@ export const EditEmployeeModal: React.FC<EditEmployeeModalProps> = ({
 
   return (
     <div className="fixed inset-0 bg-black/60 z-99999 backdrop-blur-xs flex items-center justify-center p-4">
-      <div className="bg-white dark:bg-boxdark w-[92vw] max-w-6xl rounded-3xl border border-stroke dark:border-strokedark p-6 shadow-2xl space-y-5 max-h-[90vh] flex flex-col">
+      <div className="bg-white dark:bg-boxdark w-[96vw] max-w-7xl rounded-3xl border border-stroke dark:border-strokedark p-6 shadow-2xl space-y-5 max-h-[94vh] flex flex-col">
         
         <div className="flex items-center justify-between border-b border-stroke dark:border-strokedark pb-4">
           <div>
