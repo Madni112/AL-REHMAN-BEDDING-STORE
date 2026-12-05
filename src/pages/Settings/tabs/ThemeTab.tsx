@@ -468,8 +468,37 @@ export const ThemeTab: React.FC<ThemeTabProps> = ({ isRTL = false }) => {
     }
   };
 
-  const handleApplyMasterPreset = (preset: 'nht-1' | 'nht-2') => {
-    if (preset === 'nht-1') {
+  const handleApplyMasterPreset = (preset: 'nht-1' | 'nht-2' | 'nht-3') => {
+    if (preset === 'nht-3') {
+      // Clean Light Sidebar + Navbar (works with current Floating or Classic layout)
+      setSidebarThemeMode('light');
+      setSidebarThemeModeState('light');
+      localStorage.setItem('jakwani_sidebar_custom_bg', '#FFFFFF');
+      setSidebarCustomBg('#FFFFFF');
+
+      applyAccentColor('#4F46E5');
+      setSelectedAccentColor('#4F46E5');
+      setAppliedAccentColor('#4F46E5');
+      setCustomAccentHex('4F46E5');
+
+      const safe = getSafeSidebarColor('#1E293B');
+      setSelectedSidebarColor(safe.safeColor);
+      setAppliedSidebarColor(safe.safeColor);
+      applySidebarColor(safe.safeColor);
+      setCustomSidebarHex('1E293B');
+
+      setMasterThemePreset('nht-3' as any);
+      if (typeof window !== 'undefined') {
+        localStorage.setItem('jakwani_master_theme_preset', 'nht-3');
+        localStorage.setItem('jakwani_base_master_theme', 'nht-3');
+        window.dispatchEvent(new Event('jakwani_master_theme_preset_changed'));
+      }
+
+      toast.success(
+        isRTL ? '☀️ NHT تھیم 3 (کلین لائٹ) فعال ہو گئی!' : '☀️ NHT Theme 3 (Clean Light) activated!',
+        { id: 'master-theme-toast' }
+      );
+    } else if (preset === 'nht-1') {
       // 1. Layout Geometries: Floating for Theme 1
       setSidebarLayout('floating');
       setSidebarLayoutMode('floating');
@@ -1675,9 +1704,11 @@ export const ThemeTab: React.FC<ThemeTabProps> = ({ isRTL = false }) => {
                                         ? 'bg-indigo-100 dark:bg-indigo-950/80 text-indigo-800 dark:text-indigo-200 border border-indigo-300 dark:border-indigo-800'
                                         : masterThemePreset === 'nht-2'
                                         ? 'bg-rose-100 dark:bg-rose-950/80 text-rose-900 dark:text-rose-200 border border-rose-300 dark:border-rose-800'
+                                        : (masterThemePreset as string) === 'nht-3'
+                                        ? 'bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 border border-slate-300 dark:border-slate-700'
                                         : 'bg-amber-100 dark:bg-amber-950/80 text-amber-800 dark:text-amber-200 border border-amber-300 dark:border-amber-800'
                                     }`}>
-                                      {masterThemePreset === 'nht-1' ? 'NHT Theme 1 Active' : masterThemePreset === 'nht-2' ? 'NHT Theme 2 Active' : 'Custom Active'}
+                                      {masterThemePreset === 'nht-1' ? 'NHT Theme 1 Active' : masterThemePreset === 'nht-2' ? 'NHT Theme 2 Active' : (masterThemePreset as string) === 'nht-3' ? 'NHT Theme 3 Active' : 'Custom Active'}
                                     </span>
                                   </div>
                                 </div>
@@ -1958,6 +1989,71 @@ export const ThemeTab: React.FC<ThemeTabProps> = ({ isRTL = false }) => {
                                           </>
                                         ) : (
                                           <span>Switch to Theme 2</span>
+                                        )}
+                                      </button>
+                                    </div>
+                                  </div>
+
+                                  {/* THEME 3 CARD (CLEAN LIGHT) */}
+                                  <div
+                                    onClick={() => handleApplyMasterPreset('nht-3')}
+                                    className={`group relative rounded-2xl border-2 transition-all duration-200 cursor-pointer p-4 flex flex-col justify-between overflow-hidden shadow-sm hover:shadow-md ${
+                                      (masterThemePreset as string) === 'nht-3'
+                                        ? 'border-indigo-500 bg-indigo-50/40 dark:bg-indigo-950/20 ring-2 ring-indigo-500/20'
+                                        : 'border-slate-200 dark:border-slate-800 hover:border-indigo-300 dark:hover:border-indigo-800 bg-white dark:bg-slate-900/60'
+                                    }`}
+                                  >
+                                    <div className="flex items-center justify-between mb-3">
+                                      <div className="flex items-center gap-2">
+                                        <span className="w-3 h-3 rounded-full bg-white border-2 border-indigo-500 shadow-xs" />
+                                        <span className="text-sm font-black text-slate-900 dark:text-white tracking-tight">
+                                          NHT Theme 3
+                                        </span>
+                                      </div>
+                                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 uppercase tracking-wider">
+                                        Clean Light
+                                      </span>
+                                    </div>
+
+                                    <div className="relative w-full aspect-[16/10] rounded-xl bg-slate-100 border border-slate-200 p-2.5 flex flex-col gap-2 overflow-hidden mb-3 shadow-inner">
+                                      <div className="h-3 rounded bg-white border border-slate-200 flex items-center justify-between px-2">
+                                        <div className="w-10 h-1.5 rounded bg-slate-700" />
+                                        <div className="w-6 h-1.5 rounded bg-indigo-500" />
+                                      </div>
+                                      <div className="flex-1 flex gap-2 min-h-0">
+                                        <div className="w-[30%] rounded bg-white border border-slate-200 p-1.5 flex flex-col gap-1">
+                                          <div className="w-full h-2 rounded bg-indigo-50 border border-indigo-200" />
+                                          <div className="w-4/5 h-1.5 rounded bg-slate-200" />
+                                          <div className="w-3/4 h-1.5 rounded bg-slate-200" />
+                                        </div>
+                                        <div className="flex-1 rounded bg-white border border-slate-200 p-2 flex flex-col gap-1.5">
+                                          <div className="w-1/2 h-2 rounded bg-slate-200" />
+                                          <div className="flex-1 rounded bg-slate-50 border border-slate-100" />
+                                        </div>
+                                      </div>
+                                    </div>
+
+                                    <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed mb-3">
+                                      Crisp white sidebar and navbar with dark text and Royal Indigo accents. Works in both Floating and Classic layouts.
+                                    </p>
+
+                                    <div className="flex items-center justify-between pt-2 border-t border-slate-100 dark:border-slate-800">
+                                      <span className="text-[10px] font-bold text-slate-400">Light Sidebar + Navbar</span>
+                                      <button
+                                        type="button"
+                                        className={`text-[11px] font-bold px-3 py-1 rounded-lg transition flex items-center gap-1 ${
+                                          (masterThemePreset as string) === 'nht-3'
+                                            ? 'bg-indigo-600 text-white shadow-xs'
+                                            : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 group-hover:bg-indigo-50 dark:group-hover:bg-indigo-950/50'
+                                        }`}
+                                      >
+                                        {(masterThemePreset as string) === 'nht-3' ? (
+                                          <>
+                                            <LuCheck size={13} />
+                                            <span>Active</span>
+                                          </>
+                                        ) : (
+                                          <span>Switch to Theme 3</span>
                                         )}
                                       </button>
                                     </div>
