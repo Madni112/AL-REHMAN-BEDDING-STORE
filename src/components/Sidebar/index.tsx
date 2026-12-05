@@ -95,16 +95,18 @@ const Sidebar = ({ sidebarOpen, setSidebarOpen }: SidebarProps) => {
           : `w-0 -translate-x-full min-[751px]:w-18 ${layoutMode === 'floating' ? 'min-[751px]:translate-x-0' : `min-[751px]:translate-x-0 min-[751px]:border-r ${themeStyles.border}`} max-[750px]:invisible`
       }`}
     >
-      {/* Brand Header */}
-      <SidebarBrandHeader
-        sidebarOpen={sidebarOpen}
-        setSidebarOpen={setSidebarOpen}
-        isTheme2={isTheme2}
-        sidebarThemeMode={sidebarThemeMode}
-        themeStyles={themeStyles}
-        brand={brand}
-        isRTL={isRTL}
-      />
+      {/* Brand Header (hidden in NHT Theme 3 since it moves to Navbar) */}
+      {(masterPreset as string) !== 'nht-3' && (
+        <SidebarBrandHeader
+          sidebarOpen={sidebarOpen}
+          setSidebarOpen={setSidebarOpen}
+          isTheme2={isTheme2}
+          sidebarThemeMode={sidebarThemeMode}
+          themeStyles={themeStyles}
+          brand={brand}
+          isRTL={isRTL}
+        />
+      )}
 
       {/* Floating Border Edge Toggle Tab */}
       {sidebarBehaviorMode !== 'closed' && !isTheme2 && (
