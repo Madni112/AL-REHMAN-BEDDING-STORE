@@ -270,12 +270,12 @@ export function setSidebarLayoutMode(mode: SidebarLayoutMode) {
 
 export type NavbarLayoutMode = 'sticky' | 'normal';
 
-export type MasterThemePreset = 'nht-1' | 'nht-2' | 'custom';
+export type MasterThemePreset = 'nht-1' | 'nht-2' | 'nht-3' | 'custom';
 
 export function getMasterThemePreset(): MasterThemePreset {
   if (typeof window === 'undefined') return 'nht-1';
   const saved = localStorage.getItem('jakwani_master_theme_preset') as MasterThemePreset;
-  if (saved === 'nht-1' || saved === 'nht-2' || saved === 'custom') return saved;
+  if (saved === 'nht-1' || saved === 'nht-2' || saved === 'nht-3' || saved === 'custom') return saved;
   const sLayout = getSidebarLayoutMode();
   const nLayout = getNavbarLayoutMode();
   const accent = (localStorage.getItem('uzair_jibran_accent_color') || '').toUpperCase();
