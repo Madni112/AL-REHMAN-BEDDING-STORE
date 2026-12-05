@@ -50,9 +50,9 @@ export const SidebarBrandHeader: React.FC<SidebarBrandHeaderProps> = ({
               </span>
             ) : (
               <>
-                <div className="flex items-center gap-1.5 leading-none">
+                <div className="flex items-center gap-1 leading-none min-w-0">
                   <span
-                    className={`font-black tracking-wide text-xs ${themeStyles.brandText} font-cinzel whitespace-nowrap`}
+                    className={`font-black tracking-normal text-[11px] ${themeStyles.brandText} font-cinzel truncate`}
                   >
                     {brand.brandWord1 && brand.brandWord2 ? `${brand.brandWord1} ${brand.brandWord2}` : 'AL REHMAN BEDDING STORE'}
                   </span>
