@@ -470,7 +470,14 @@ export const ThemeTab: React.FC<ThemeTabProps> = ({ isRTL = false }) => {
 
   const handleApplyMasterPreset = (preset: 'nht-1' | 'nht-2' | 'nht-3') => {
     if (preset === 'nht-3') {
-      // Clean Light Sidebar + Navbar (works with current Floating or Classic layout)
+      // Classic by default for both Sidebar & Navbar on NHT Theme 3
+      setSidebarLayout('classic');
+      setSidebarLayoutMode('classic');
+      setNavbarLayout('classic');
+      setNavbarLayoutMode('classic');
+      setFooterLayout('classic');
+
+      // Clean Light Sidebar + Navbar
       setSidebarThemeMode('light');
       setSidebarThemeModeState('light');
       localStorage.setItem('jakwani_sidebar_custom_bg', '#FFFFFF');
