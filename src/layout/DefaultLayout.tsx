@@ -3,7 +3,7 @@ import { useLocation } from 'react-router-dom';
 import Header from '../components/Header/index';
 import Sidebar from '../components/Sidebar/index';
 import Footer from '../components/Footer/index';
-import { getSidebarBehaviorMode, getMasterThemePreset, MasterThemePreset } from '../constant/themeConfig';
+import { getSidebarBehaviorMode, getMasterThemePreset, getEffectiveSidebarDesign, MasterThemePreset } from '../constant/themeConfig';
 
 const DefaultLayout: React.FC<{ children: ReactNode }> = ({ children }) => {
   const location = useLocation();
