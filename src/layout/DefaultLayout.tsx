@@ -88,7 +88,7 @@ const DefaultLayout: React.FC<{ children: ReactNode }> = ({ children }) => {
 
   return (
     <div className="bg-[#F8FAFC] dark:bg-[#0B0F17] text-slate-700 dark:text-slate-200 min-h-screen font-sans selection:bg-emerald-600 selection:text-white">
-      {(masterPreset as string) === 'nht-3' ? (
+      {(masterPreset as string) === 'nht-3' || getEffectiveSidebarDesign() === 'theme-3' ? (
         <div className="flex flex-col h-screen overflow-hidden relative w-full">
           <Header sidebarOpen={sidebarOpen} setSidebarOpen={handleSetSidebarOpen} />
           <div className="flex flex-1 overflow-hidden relative w-full">

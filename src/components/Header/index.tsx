@@ -588,7 +588,7 @@ const Header = (props: {
                 </button>
 
                 {/* Dynamic Portal & Branch Badge */}
-                {getMasterThemePreset() === 'nht-3' && (
+                {(getMasterThemePreset() === 'nht-3' || navbarDesign === 'theme-3') && (
                   <Link to="/dashboard" className="flex items-center gap-2 shrink-0 pr-2 border-r border-slate-200 dark:border-slate-800">
                     <span className="w-7 h-7 rounded-lg bg-primary text-white font-black text-[11px] flex items-center justify-center shrink-0">
                       {brand.shortName || 'ARB'}
