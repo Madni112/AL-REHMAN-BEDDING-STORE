@@ -96,7 +96,7 @@ const Sidebar = ({ sidebarOpen, setSidebarOpen }: SidebarProps) => {
       }`}
     >
       {/* Brand Header (hidden in NHT Theme 3 since it moves to Navbar) */}
-      {(masterPreset as string) !== 'nht-3' && (typeof window === 'undefined' || localStorage.getItem('nht_sidebar_design_mode') !== 'theme-3') && (
+      {(masterPreset as string) !== 'nht-3' && (typeof window === 'undefined' || (localStorage.getItem('nht_sidebar_design_mode') !== 'theme-3' && localStorage.getItem('nht_navbar_design_mode') !== 'theme-3')) && (
         <SidebarBrandHeader
           sidebarOpen={sidebarOpen}
           setSidebarOpen={setSidebarOpen}
