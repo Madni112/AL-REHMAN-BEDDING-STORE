@@ -818,9 +818,9 @@ export const ThemeTab: React.FC<ThemeTabProps> = ({ isRTL = false }) => {
   const [navbarDesign, setNavbarDesign] = useState<ComponentDesignMode>(() => getNavbarDesignMode());
   const [footerDesign, setFooterDesign] = useState<ComponentDesignMode>(() => getFooterDesignMode());
 
-  const effectiveSidebarDesign = sidebarDesign === 'theme-1' ? 'theme-1' : sidebarDesign === 'theme-2' ? 'theme-2' : (masterThemePreset === 'nht-2' ? 'theme-2' : 'theme-1');
-  const effectiveNavbarDesign = navbarDesign === 'theme-1' ? 'theme-1' : navbarDesign === 'theme-2' ? 'theme-2' : (masterThemePreset === 'nht-2' ? 'theme-2' : 'theme-1');
-  const effectiveFooterDesign = footerDesign === 'theme-1' ? 'theme-1' : footerDesign === 'theme-2' ? 'theme-2' : (masterThemePreset === 'nht-2' ? 'theme-2' : 'theme-1');
+  const effectiveSidebarDesign = sidebarDesign === 'theme-1' ? 'theme-1' : sidebarDesign === 'theme-2' ? 'theme-2' : sidebarDesign === 'theme-3' ? 'theme-3' : (masterThemePreset === 'nht-2' ? 'theme-2' : (masterThemePreset as string) === 'nht-3' ? 'theme-3' : 'theme-1');
+  const effectiveNavbarDesign = navbarDesign === 'theme-1' ? 'theme-1' : navbarDesign === 'theme-2' ? 'theme-2' : navbarDesign === 'theme-3' ? 'theme-3' : (masterThemePreset === 'nht-2' ? 'theme-2' : (masterThemePreset as string) === 'nht-3' ? 'theme-3' : 'theme-1');
+  const effectiveFooterDesign = footerDesign === 'theme-1' ? 'theme-1' : footerDesign === 'theme-2' ? 'theme-2' : footerDesign === 'theme-3' ? 'theme-3' : (masterThemePreset === 'nht-2' ? 'theme-2' : (masterThemePreset as string) === 'nht-3' ? 'theme-3' : 'theme-1');
 
   const handleSetReportLayout = (mode: ReportLayoutMode) => {
     setReportLayout(mode);
@@ -2740,7 +2740,7 @@ export const ThemeTab: React.FC<ThemeTabProps> = ({ isRTL = false }) => {
                                         <p className="text-[10px] text-slate-400">Configure layout geometry and visual architecture.</p>
                                       </div>
                                       <span className="text-[10px] font-mono font-bold uppercase px-2 py-0.5 rounded-full bg-blue-500/10 text-blue-600 dark:text-blue-400">
-                                        {sidebarLayout === 'floating' ? 'Floating' : 'Classic'} • {effectiveSidebarDesign === 'theme-2' ? 'Theme 2' : 'Theme 1'}
+                                        {sidebarLayout === 'floating' ? 'Floating' : 'Classic'} • {effectiveSidebarDesign === 'theme-3' ? 'Theme 3' : effectiveSidebarDesign === 'theme-2' ? 'Theme 2' : 'Theme 1'}
                                       </span>
                                     </div>
 
@@ -2851,7 +2851,7 @@ export const ThemeTab: React.FC<ThemeTabProps> = ({ isRTL = false }) => {
                                         <p className="text-[10px] text-slate-400">Configure top header geometry and styling.</p>
                                       </div>
                                       <span className="text-[10px] font-mono font-bold uppercase px-2 py-0.5 rounded-full bg-blue-500/10 text-blue-600 dark:text-blue-400">
-                                        {navbarLayout === 'floating' ? 'Floating' : 'Classic'} • {effectiveNavbarDesign === 'theme-2' ? 'Theme 2' : 'Theme 1'}
+                                        {navbarLayout === 'floating' ? 'Floating' : 'Classic'} • {effectiveNavbarDesign === 'theme-3' ? 'Theme 3' : effectiveNavbarDesign === 'theme-2' ? 'Theme 2' : 'Theme 1'}
                                       </span>
                                     </div>
 
@@ -2962,7 +2962,7 @@ export const ThemeTab: React.FC<ThemeTabProps> = ({ isRTL = false }) => {
                                         <p className="text-[10px] text-slate-400">Configure bottom footer geometry and corporate styling.</p>
                                       </div>
                                       <span className="text-[10px] font-mono font-bold uppercase px-2 py-0.5 rounded-full bg-blue-500/10 text-blue-600 dark:text-blue-400">
-                                        {footerLayout === 'floating' ? 'Floating' : 'Classic'} • {effectiveFooterDesign === 'theme-2' ? 'Theme 2' : 'Theme 1'}
+                                        {footerLayout === 'floating' ? 'Floating' : 'Classic'} • {effectiveFooterDesign === 'theme-3' ? 'Theme 3' : effectiveFooterDesign === 'theme-2' ? 'Theme 2' : 'Theme 1'}
                                       </span>
                                     </div>
 
