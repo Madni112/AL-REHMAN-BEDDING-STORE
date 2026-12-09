@@ -479,11 +479,11 @@ export const ThemeTab: React.FC<ThemeTabProps> = ({ isRTL = false }) => {
 
       // Select Theme 3 Design for Sidebar, Navbar & Footer
       setSidebarDesignMode('theme-3');
-      setSidebarDesignModeState('theme-3');
+      setSidebarDesign('theme-3');
       setNavbarDesignMode('theme-3');
-      setNavbarDesignModeState('theme-3');
+      setNavbarDesign('theme-3');
       setFooterDesignMode('theme-3');
-      setFooterDesignModeState('theme-3');
+      setFooterDesign('theme-3');
 
       // Clean Light Sidebar + Navbar
       setSidebarThemeMode('light');
@@ -2825,7 +2825,7 @@ export const ThemeTab: React.FC<ThemeTabProps> = ({ isRTL = false }) => {
                                           type="button"
                                           onClick={() => {
                                             setSidebarDesignMode('theme-3');
-                                            setSidebarDesignModeState('theme-3');
+                                            setSidebarDesign('theme-3');
                                             markCustomOverride();
                                           }}
                                           className={`flex flex-col items-start gap-1 p-2.5 rounded-xl border text-left transition-all cursor-pointer ${
@@ -2937,7 +2937,7 @@ export const ThemeTab: React.FC<ThemeTabProps> = ({ isRTL = false }) => {
                                           type="button"
                                           onClick={() => {
                                             setNavbarDesignMode('theme-3');
-                                            setNavbarDesignModeState('theme-3');
+                                            setNavbarDesign('theme-3');
                                             markCustomOverride();
                                           }}
                                           className={`flex flex-col items-start gap-1 p-2.5 rounded-xl border text-left transition-all cursor-pointer ${
@@ -3049,7 +3049,7 @@ export const ThemeTab: React.FC<ThemeTabProps> = ({ isRTL = false }) => {
                                           type="button"
                                           onClick={() => {
                                             setFooterDesignMode('theme-3');
-                                            setFooterDesignModeState('theme-3');
+                                            setFooterDesign('theme-3');
                                             markCustomOverride();
                                           }}
                                           className={`flex flex-col items-start gap-1 p-2.5 rounded-xl border text-left transition-all cursor-pointer ${
