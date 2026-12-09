@@ -2826,7 +2826,6 @@ export const ThemeTab: React.FC<ThemeTabProps> = ({ isRTL = false }) => {
                                           onClick={() => {
                                             setSidebarDesignMode('theme-3');
                                             setSidebarDesign('theme-3');
-                                            markCustomOverride();
                                           }}
                                           className={`flex flex-col items-start gap-1 p-2.5 rounded-xl border text-left transition-all cursor-pointer ${
                                             effectiveSidebarDesign === 'theme-3'
@@ -2938,7 +2937,6 @@ export const ThemeTab: React.FC<ThemeTabProps> = ({ isRTL = false }) => {
                                           onClick={() => {
                                             setNavbarDesignMode('theme-3');
                                             setNavbarDesign('theme-3');
-                                            markCustomOverride();
                                           }}
                                           className={`flex flex-col items-start gap-1 p-2.5 rounded-xl border text-left transition-all cursor-pointer ${
                                             effectiveNavbarDesign === 'theme-3'
@@ -3050,7 +3048,6 @@ export const ThemeTab: React.FC<ThemeTabProps> = ({ isRTL = false }) => {
                                           onClick={() => {
                                             setFooterDesignMode('theme-3');
                                             setFooterDesign('theme-3');
-                                            markCustomOverride();
                                           }}
                                           className={`flex flex-col items-start gap-1 p-2.5 rounded-xl border text-left transition-all cursor-pointer ${
                                             effectiveFooterDesign === 'theme-3'
