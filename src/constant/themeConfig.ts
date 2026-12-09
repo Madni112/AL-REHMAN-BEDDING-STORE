@@ -362,7 +362,7 @@ export function setNavbarLayoutMode(mode: NavbarLayoutMode) {
 // COMPONENT DESIGN & ARCHITECTURE PRESETS (Theme 1 vs Theme 2 Modularity)
 // ─────────────────────────────────────────────────────────────────────────────
 
-export type ComponentDesignMode = 'auto' | 'theme-1' | 'theme-2';
+export type ComponentDesignMode = 'auto' | 'theme-1' | 'theme-2' | 'theme-3';
 export type FooterLayoutMode = 'floating' | 'classic';
 
 export function getFooterLayoutMode(): FooterLayoutMode {
@@ -393,7 +393,7 @@ export function setFooterDesignMode(mode: ComponentDesignMode) {
   }
 }
 
-export function getEffectiveFooterDesign(): 'theme-1' | 'theme-2' {
+export function getEffectiveFooterDesign(): 'theme-1' | 'theme-2' | 'theme-3' {
   const mode = getFooterDesignMode();
   if (mode === 'theme-1') return 'theme-1';
   if (mode === 'theme-2') return 'theme-2';
@@ -414,7 +414,7 @@ export function setSidebarDesignMode(mode: ComponentDesignMode) {
   }
 }
 
-export function getEffectiveSidebarDesign(): 'theme-1' | 'theme-2' {
+export function getEffectiveSidebarDesign(): 'theme-1' | 'theme-2' | 'theme-3' {
   const mode = getSidebarDesignMode();
   if (mode === 'theme-1') return 'theme-1';
   if (mode === 'theme-2') return 'theme-2';
@@ -435,7 +435,7 @@ export function setNavbarDesignMode(mode: ComponentDesignMode) {
   }
 }
 
-export function getEffectiveNavbarDesign(): 'theme-1' | 'theme-2' {
+export function getEffectiveNavbarDesign(): 'theme-1' | 'theme-2' | 'theme-3' {
   const mode = getNavbarDesignMode();
   if (mode === 'theme-1') return 'theme-1';
   if (mode === 'theme-2') return 'theme-2';
