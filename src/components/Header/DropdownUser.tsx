@@ -17,7 +17,11 @@ import {
 } from '../../constant/themeConfig';
 
 const DropdownUser = () => {
-  const { logout, businessName: authBusinessName, userEmail, role, currentUser } = useAuth();
+  const { logout, businessName: authBusinessName, userEmail, role, currentUser, allowedModules } = useAuth();
+  const hasPosAccess = Array.isArray(allowedModules) && allowedModules.some((m) => {
+    const lm = String(m).toLowerCase().trim();
+    return lm === 'all' || lm === 'pos' || lm.startsWith('/pos/');
+  });
   const { language, isRTL, toggleLanguage, t } = useLanguage();
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [profile, setProfile] = useState<any>();
@@ -205,20 +209,22 @@ const DropdownUser = () => {
               <span>{isRTL ? 'سیٹنگز' : 'Settings'}</span>
             </Link>
 
-                        {/* POS Terminal Direct Shortcut */}
-            <Link
-              to="/pos1"
-              onClick={() => setDropdownOpen(false)}
-              className="flex items-center justify-between w-full px-3.5 py-2.5 rounded-lg text-sm font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-meta-4/40 transition duration-150 ease-in-out cursor-pointer group"
-            >
-              <div className="flex items-center gap-3">
-                <LuStore size={17} className="text-primary shrink-0" />
-                <span>{isRTL ? 'پی او ایس ٹرمینل' : 'Point of Sale (POS)'}</span>
-              </div>
-              <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-primary/10 text-primary border border-primary/20">
-                POS
-              </span>
-            </Link>
+            {/* POS Terminal Direct Shortcut (only shown when POS is permitted) */}
+            {hasPosAccess && (
+              <Link
+                to="/pos1"
+                onClick={() => setDropdownOpen(false)}
+                className="flex items-center justify-between w-full px-3.5 py-2.5 rounded-lg text-sm font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-meta-4/40 transition duration-150 ease-in-out cursor-pointer group"
+              >
+                <div className="flex items-center gap-3">
+                  <LuStore size={17} className="text-primary shrink-0" />
+                  <span>{isRTL ? 'پی او ایس ٹرمینل' : 'Point of Sale (POS)'}</span>
+                </div>
+                <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-primary/10 text-primary border border-primary/20">
+                  POS
+                </span>
+              </Link>
+            )}
 
             <div className="h-px bg-slate-100 dark:bg-slate-800 my-1" />
 
