@@ -382,7 +382,7 @@ export function setFooterLayoutMode(mode: FooterLayoutMode) {
 export function getFooterDesignMode(): ComponentDesignMode {
   if (typeof window === 'undefined') return 'auto';
   const saved = localStorage.getItem('nht_footer_design_mode') as ComponentDesignMode;
-  if (saved === 'theme-1' || saved === 'theme-2' || saved === 'auto') return saved;
+  if (saved === 'theme-1' || saved === 'theme-2' || saved === 'theme-3' || saved === 'auto') return saved;
   return 'auto';
 }
 
@@ -397,13 +397,14 @@ export function getEffectiveFooterDesign(): 'theme-1' | 'theme-2' | 'theme-3' {
   const mode = getFooterDesignMode();
   if (mode === 'theme-1') return 'theme-1';
   if (mode === 'theme-2') return 'theme-2';
+  if (mode === 'theme-3') return 'theme-3';
   return isNHTTheme2Active() ? 'theme-2' : 'theme-1';
 }
 
 export function getSidebarDesignMode(): ComponentDesignMode {
   if (typeof window === 'undefined') return 'auto';
   const saved = localStorage.getItem('nht_sidebar_design_mode') as ComponentDesignMode;
-  if (saved === 'theme-1' || saved === 'theme-2' || saved === 'auto') return saved;
+  if (saved === 'theme-1' || saved === 'theme-2' || saved === 'theme-3' || saved === 'auto') return saved;
   return 'auto';
 }
 
@@ -418,13 +419,14 @@ export function getEffectiveSidebarDesign(): 'theme-1' | 'theme-2' | 'theme-3' {
   const mode = getSidebarDesignMode();
   if (mode === 'theme-1') return 'theme-1';
   if (mode === 'theme-2') return 'theme-2';
+  if (mode === 'theme-3') return 'theme-3';
   return isNHTTheme2Active() ? 'theme-2' : 'theme-1';
 }
 
 export function getNavbarDesignMode(): ComponentDesignMode {
   if (typeof window === 'undefined') return 'auto';
   const saved = localStorage.getItem('nht_navbar_design_mode') as ComponentDesignMode;
-  if (saved === 'theme-1' || saved === 'theme-2' || saved === 'auto') return saved;
+  if (saved === 'theme-1' || saved === 'theme-2' || saved === 'theme-3' || saved === 'auto') return saved;
   return 'auto';
 }
 
@@ -439,6 +441,7 @@ export function getEffectiveNavbarDesign(): 'theme-1' | 'theme-2' | 'theme-3' {
   const mode = getNavbarDesignMode();
   if (mode === 'theme-1') return 'theme-1';
   if (mode === 'theme-2') return 'theme-2';
+  if (mode === 'theme-3') return 'theme-3';
   return isNHTTheme2Active() ? 'theme-2' : 'theme-1';
 }
 
