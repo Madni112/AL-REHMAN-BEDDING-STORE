@@ -987,7 +987,7 @@ export const ThemeTab: React.FC<ThemeTabProps> = ({ isRTL = false }) => {
                   <div className="flex items-center gap-3">
                     <div className="hidden lg:flex items-center gap-2">
                       <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-md bg-slate-800 text-slate-300 uppercase">
-                        Theme: {masterThemePreset === 'nht-1' ? 'NHT 1' : masterThemePreset === 'nht-2' ? 'NHT 2' : 'Custom'}
+                        Theme: {masterThemePreset === 'nht-1' ? 'NHT 1' : masterThemePreset === 'nht-2' ? 'NHT 2' : (masterThemePreset as string) === 'nht-3' ? 'NHT 3' : 'Custom'}
                       </span>
                       <span
                         className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-md border text-white shadow-2xs"
