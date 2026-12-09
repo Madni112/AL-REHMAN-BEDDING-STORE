@@ -477,6 +477,14 @@ export const ThemeTab: React.FC<ThemeTabProps> = ({ isRTL = false }) => {
       setNavbarLayoutMode('classic');
       setFooterLayout('classic');
 
+      // Select Theme 3 Design for Sidebar, Navbar & Footer
+      setSidebarDesignMode('theme-3');
+      setSidebarDesignModeState('theme-3');
+      setNavbarDesignMode('theme-3');
+      setNavbarDesignModeState('theme-3');
+      setFooterDesignMode('theme-3');
+      setFooterDesignModeState('theme-3');
+
       // Clean Light Sidebar + Navbar
       setSidebarThemeMode('light');
       setSidebarThemeModeState('light');
