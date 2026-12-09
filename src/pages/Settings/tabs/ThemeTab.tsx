@@ -3037,6 +3037,25 @@ export const ThemeTab: React.FC<ThemeTabProps> = ({ isRTL = false }) => {
                                           </div>
                                           <p className="text-[9.5px] text-slate-400 leading-tight">Sleek dark high-density command strip.</p>
                                         </button>
+                                        <button
+                                          type="button"
+                                          onClick={() => {
+                                            setFooterDesignMode('theme-3');
+                                            setFooterDesignModeState('theme-3');
+                                            markCustomOverride();
+                                          }}
+                                          className={`flex flex-col items-start gap-1 p-2.5 rounded-xl border text-left transition-all cursor-pointer ${
+                                            effectiveFooterDesign === 'theme-3'
+                                              ? 'border-blue-600 ring-2 ring-blue-500/20 bg-blue-50/50 dark:bg-blue-950/20 shadow-xs'
+                                              : 'border-slate-200 dark:border-slate-700 hover:border-slate-300'
+                                          }`}
+                                        >
+                                          <div className="flex items-center justify-between w-full">
+                                            <span className="text-xs font-bold text-slate-800 dark:text-slate-100">Theme 3 Design</span>
+                                            {effectiveFooterDesign === 'theme-3' && <LuCheck size={13} className="text-blue-600 stroke-[3]" />}
+                                          </div>
+                                          <p className="text-[9.5px] text-slate-400 leading-tight">Clean light minimalist status bar.</p>
+                                        </button>
                                       </div>
                                     </div>
                                   </div>

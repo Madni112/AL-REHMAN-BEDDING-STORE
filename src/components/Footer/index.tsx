@@ -14,7 +14,7 @@ const Footer: React.FC = () => {
   const { isRTL } = useLanguage();
   const currentYear = new Date().getFullYear();
 
-  const [footerDesign, setFooterDesign] = useState<'theme-1' | 'theme-2'>(() => getEffectiveFooterDesign());
+  const [footerDesign, setFooterDesign] = useState<'theme-1' | 'theme-2' | 'theme-3'>(() => getEffectiveFooterDesign());
   const [layoutMode, setLayoutMode] = useState<FooterLayoutMode>(() => getFooterLayoutMode());
 
   useEffect(() => {
@@ -50,6 +50,35 @@ const Footer: React.FC = () => {
   // ══════════════════════════════════════════════════════════════════════
   // THEME 1 DESIGN: MODERN CORPORATE EXECUTIVE DOCK
   // ══════════════════════════════════════════════════════════════════════
+  if (footerDesign === 'theme-3') {
+    return (
+      <footer
+        className={`w-full transition-all duration-200 ${
+          footerMode === 'floating' ? 'px-3.5 pb-3 pt-1' : ''
+        }`}
+      >
+        <div
+          className={`flex flex-col sm:flex-row items-center justify-between gap-2 px-4 py-2.5 text-[11px] bg-white dark:bg-boxdark text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-800 ${
+            footerMode === 'floating' ? 'rounded-2xl border shadow-xs' : 'border-t'
+          }`}
+        >
+          <div className="flex items-center gap-2 flex-wrap justify-center sm:justify-start">
+            <span className="font-bold text-slate-900 dark:text-white">AL REHMAN BEDDING STORE</span>
+            <span className="text-slate-300 dark:text-slate-600">•</span>
+            <span>© 2026 NHT ENTERPRISES by Abdul Sattar</span>
+          </div>
+          <div className="flex items-center gap-2.5">
+            <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 text-[10px] font-semibold">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+              Cloud Synced
+            </span>
+            <span className="font-mono text-[10px] text-slate-400">v1.3.9</span>
+          </div>
+        </div>
+      </footer>
+    );
+  }
+
   if (footerDesign === 'theme-1') {
     return (
       <footer
