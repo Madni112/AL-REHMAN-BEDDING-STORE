@@ -137,6 +137,7 @@ export const Theme2FlyoutItem: React.FC<Theme2FlyoutItemProps> = ({
                           ? 'text-white font-semibold shadow-xs'
                           : 'text-slate-700 dark:text-neutral-300 hover:bg-slate-100 dark:hover:bg-white/10 hover:text-slate-900 dark:hover:text-white'
                       }`}
+                      style={!isChildActive ? { color: '#1E293B' } : undefined}
                       style={{
                         backgroundColor: isGActive ? 'var(--color-primary, #800020)' : undefined,
                       }}
