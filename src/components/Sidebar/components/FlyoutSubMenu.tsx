@@ -81,7 +81,7 @@ export const FlyoutSubMenu: React.FC<FlyoutSubMenuProps> = ({
           sidebarThemeMode === 'light' ? 'hover:bg-slate-100/90' : 'hover:bg-white/10'
         } ${isActive ? 'shadow-xs font-bold' : ''}`}
         style={{
-          color: sidebarColor,
+          color: sidebarThemeMode === 'light' ? '#1E293B' : sidebarColor,
           backgroundColor: isActive ? `${sidebarColor}20` : undefined,
         }}
       >
