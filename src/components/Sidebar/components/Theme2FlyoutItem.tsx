@@ -89,8 +89,9 @@ export const Theme2FlyoutItem: React.FC<Theme2FlyoutItemProps> = ({
         className={`flex items-center justify-between rounded-lg px-3 py-2 text-[13px] font-medium transition-all duration-150 ${
           isHovered || isSubActive
             ? 'text-white shadow-xs font-semibold'
-            : 'text-neutral-300 hover:bg-white/10 hover:text-white'
+            : 'text-slate-700 dark:text-neutral-300 hover:bg-slate-100 dark:hover:bg-white/10 hover:text-slate-900 dark:hover:text-white'
         }`}
+        style={!isChildActive ? { color: '#1E293B' } : undefined}
         style={{
           backgroundColor: isHovered || isSubActive
             ? 'var(--color-primary, #800020)'
