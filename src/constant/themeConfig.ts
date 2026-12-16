@@ -273,7 +273,7 @@ export type NavbarLayoutMode = 'sticky' | 'normal';
 export type MasterThemePreset = 'nht-1' | 'nht-2' | 'nht-3' | 'custom';
 
 export function getMasterThemePreset(): MasterThemePreset {
-  if (typeof window === 'undefined') return 'nht-1';
+  if (typeof window === 'undefined') return 'nht-3';
   const saved = localStorage.getItem('jakwani_master_theme_preset') as MasterThemePreset;
   if (saved === 'nht-1' || saved === 'nht-2' || saved === 'nht-3' || saved === 'custom') return saved;
   const sLayout = getSidebarLayoutMode();
@@ -398,6 +398,7 @@ export function getEffectiveFooterDesign(): 'theme-1' | 'theme-2' | 'theme-3' {
   if (mode === 'theme-1') return 'theme-1';
   if (mode === 'theme-2') return 'theme-2';
   if (mode === 'theme-3') return 'theme-3';
+  if (getMasterThemePreset() === 'nht-3') return 'theme-3';
   return isNHTTheme2Active() ? 'theme-2' : 'theme-1';
 }
 
@@ -420,6 +421,7 @@ export function getEffectiveSidebarDesign(): 'theme-1' | 'theme-2' | 'theme-3' {
   if (mode === 'theme-1') return 'theme-1';
   if (mode === 'theme-2') return 'theme-2';
   if (mode === 'theme-3') return 'theme-3';
+  if (getMasterThemePreset() === 'nht-3') return 'theme-3';
   return isNHTTheme2Active() ? 'theme-2' : 'theme-1';
 }
 
@@ -442,6 +444,7 @@ export function getEffectiveNavbarDesign(): 'theme-1' | 'theme-2' | 'theme-3' {
   if (mode === 'theme-1') return 'theme-1';
   if (mode === 'theme-2') return 'theme-2';
   if (mode === 'theme-3') return 'theme-3';
+  if (getMasterThemePreset() === 'nht-3') return 'theme-3';
   return isNHTTheme2Active() ? 'theme-2' : 'theme-1';
 }
 
