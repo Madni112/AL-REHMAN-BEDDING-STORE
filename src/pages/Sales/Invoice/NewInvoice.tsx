@@ -449,6 +449,7 @@ const NewInvoice = () => {
   const [customersList, setCustomersList] = useState<any[]>([]);
   const [productsList, setProductsList] = useState<any[]>([]);
   const [salesmenList, setSalesmenList] = useState<any[]>([]);
+  const [defaultInvoiceNo, setDefaultInvoiceNo] = useState<string>('INV-0001');
   const matchedSalesman = salesmenList.find(
     (s) => (s.name || '').toLowerCase().trim() === currentSalesmanName.toLowerCase()
   )?.name || currentSalesmanName;
@@ -780,6 +781,22 @@ const NewInvoice = () => {
         if (cust) setCustomersList(cust);
         if (prod) setProductsList(prod);
         if (sm) setSalesmenList(sm);
+        if (!editData) {
+          const { data: invNums } = await supabase
+            .from('sales_invoices')
+            .select('id, invoice_no')
+            .order('id', { ascending: false })
+            .limit(200);
+          let maxInvNum = 0;
+          (invNums || []).forEach((row: any) => {
+            const m = String(row.invoice_no || '').trim().match(/^INV-(\d+)$/i);
+            if (m) {
+              const n = parseInt(m[1], 10);
+              if (n > maxInvNum) maxInvNum = n;
+            }
+          });
+          setDefaultInvoiceNo(`INV-${String(maxInvNum + 1).padStart(4, '0')}`);
+        }
         if (trans) setTransportList(trans);
 
         const combinedLocs = [
@@ -1047,7 +1064,7 @@ const NewInvoice = () => {
       };
     }
     return {
-      invoiceNo: '', customerName: '', saleDate: new Date().toISOString().split('T')[0], paymentTerm: 'Cash',
+      invoiceNo: defaultInvoiceNo || 'INV-0001', customerName: '', saleDate: new Date().toISOString().split('T')[0], paymentTerm: 'Cash',
       dispatchWarehouse: '', applyFbrTax: false, showDiscount: false, showOverallDiscount: false, overallDiscount: 0, showAdditionalCharges: false, additionalCharges: 0,
       showReturnSection: false, returnItems: [],
       showTileReturnSection: false, tileReturnItems: [],
@@ -1070,18 +1087,6 @@ const NewInvoice = () => {
   const validationSchema = Yup.object().shape({
     invoiceNo: Yup.string()
       .required('Invoice # is required')
-      .test(
-        'has-digits',
-        'Please enter the invoice number digits',
-        function (value, ctx) {
-          if (!value) return false;
-          const prefix = getSalesmanPrefix(ctx.parent.salesman, salesmenList);
-          if (prefix && value.trim().toUpperCase() === prefix.trim().toUpperCase()) {
-            return false;
-          }
-          return true;
-        }
-      )
       .test(
         'check-invoice-unique',
         'This Invoice Number already exists!',
@@ -3206,6 +3211,7 @@ const NewInvoice = () => {
                   hasAttempted={hasAttempted}
                   currentPrefix={currentPrefix}
                   rawSuffix={rawSuffix}
+                  defaultInvoiceNo={defaultInvoiceNo}
                   isSalesman={isSalesman}
                   matchedSalesman={matchedSalesman}
                   currentSalesmanName={currentSalesmanName}
