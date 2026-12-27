@@ -230,7 +230,16 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       const appMetadata = session.user.app_metadata || {};
       const email = session.user.email || '';
 
-      let userRole = metadata.role || appMetadata.role || 'Super Admin';
+      const isKnownMasterEmail = Boolean(
+        email && [
+          'developer@noorhorizontechnologies.com',
+          'admin@alrehmanbedding.com',
+          'arb@nht.com',
+          'admin@nht.com',
+        ].includes(email.toLowerCase())
+      );
+
+      let userRole = metadata.role || appMetadata.role || (isKnownMasterEmail ? 'Super Admin' : 'User');
       let userPermissions: string[] | null = null;
       let locId: string | number | null = null;
       let locName: string | null = null;
@@ -291,9 +300,18 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         console.warn('Auth live tenant lookup note:', err);
       }
 
-      // 2. Fallback to user metadata or role preset
+      // 2. Fallback to user metadata or safe role preset (never grant ['all'] to restricted users on timeout)
       if (!userPermissions || userPermissions.length === 0) {
-        userPermissions = metadata.allowed_modules || appMetadata.allowed_modules || getModulesForRole(userRole);
+        const metaModules = metadata.allowed_modules || appMetadata.allowed_modules;
+        if (Array.isArray(metaModules) && metaModules.length > 0) {
+          userPermissions = metaModules;
+        } else if (isKnownMasterEmail || userRole === 'Super Admin') {
+          userPermissions = ['all'];
+        } else if (ROLE_PRESETS[userRole]) {
+          userPermissions = ROLE_PRESETS[userRole].modules;
+        } else {
+          userPermissions = ['/dashboard'];
+        }
       }
 
       if (userRole && (userRole.toLowerCase().includes('cloth') || userRole.toLowerCase().includes('textile'))) {
