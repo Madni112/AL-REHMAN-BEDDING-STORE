@@ -47,6 +47,7 @@ const Sidebar = ({ sidebarOpen, setSidebarOpen }: SidebarProps) => {
     customSidebarBg,
     masterPreset,
     isTheme2,
+    isLightSidebar,
     themeStyles,
   } = useSidebarTheme();
 
@@ -101,7 +102,7 @@ const Sidebar = ({ sidebarOpen, setSidebarOpen }: SidebarProps) => {
           sidebarOpen={sidebarOpen}
           setSidebarOpen={setSidebarOpen}
           isTheme2={isTheme2}
-          sidebarThemeMode={sidebarThemeMode}
+          sidebarThemeMode={isLightSidebar ? 'light' : sidebarThemeMode}
           themeStyles={themeStyles}
           brand={brand}
           isRTL={isRTL}
@@ -143,13 +144,12 @@ const Sidebar = ({ sidebarOpen, setSidebarOpen }: SidebarProps) => {
             Array.from({ length: 8 }).map((_, i) => (
               <li key={`skel-${i}`} className="flex items-center gap-3 px-3 py-2.5 rounded-xl animate-pulse">
                 <div
-                  className="w-4 h-4 rounded bg-slate-200 dark:bg-white/15 shrink-0"
-                  style={{ backgroundColor: `${currentSidebarColor}22` }}
+                  className={`w-4 h-4 rounded shrink-0 ${isLightSidebar ? 'bg-slate-200' : 'bg-white/15'}`}
                 />
                 {sidebarOpen && (
                   <div
-                    className="h-3 rounded bg-slate-200 dark:bg-white/15 flex-1"
-                    style={{ width: `${60 + (i % 3) * 15}%`, backgroundColor: `${currentSidebarColor}22` }}
+                    className={`h-3 rounded flex-1 ${isLightSidebar ? 'bg-slate-200' : 'bg-white/15'}`}
+                    style={{ width: `${60 + (i % 3) * 15}%` }}
                   />
                 )}
               </li>

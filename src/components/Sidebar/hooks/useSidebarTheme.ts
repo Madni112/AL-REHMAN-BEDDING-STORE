@@ -11,7 +11,8 @@ import {
   getMasterThemePreset,
   getEffectiveSidebarDesign,
   getSavedSidebarColor,
-  getSafeSidebarColor
+  getSafeSidebarColor,
+  isBackgroundLight
 } from '../../../constant/themeConfig';
 
 export function useSidebarTheme() {
@@ -24,7 +25,7 @@ export function useSidebarTheme() {
     return typeof window !== 'undefined' ? localStorage.getItem('jakwani_sidebar_custom_bg') || '#FFFFFF' : '#FFFFFF';
   });
   const [masterPreset, setMasterPreset] = useState<MasterThemePreset>(() => getMasterThemePreset());
-  const [sidebarDesign, setSidebarDesign] = useState<'theme-1' | 'theme-2'>(() => getEffectiveSidebarDesign());
+  const [sidebarDesign, setSidebarDesign] = useState<'theme-1' | 'theme-2' | 'theme-3'>(() => getEffectiveSidebarDesign());
   const [, setWasContrastAdjusted] = useState(false);
 
   useEffect(() => {
@@ -115,9 +116,11 @@ export function useSidebarTheme() {
 
   const isMobile = windowWidth <= 750;
   const isTheme2 = sidebarDesign === 'theme-2';
+  const isLightSidebar = sidebarThemeMode === 'light' || isBackgroundLight(customSidebarBg);
+  const effectiveThemeMode = isLightSidebar ? 'light' : sidebarThemeMode;
 
   const themeStyles = (() => {
-    switch (sidebarThemeMode) {
+    switch (effectiveThemeMode) {
       case 'light':
         return {
           bg: 'bg-white',
@@ -223,6 +226,7 @@ export function useSidebarTheme() {
     masterPreset,
     sidebarDesign,
     isTheme2,
+    isLightSidebar,
     themeStyles
   };
 }
