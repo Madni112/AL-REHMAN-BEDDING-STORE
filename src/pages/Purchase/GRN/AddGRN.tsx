@@ -5,11 +5,10 @@ import * as Yup from 'yup';
 import { toast } from 'react-hot-toast';
 import Spinner from '../../../ui/Spinner';
 import { MdInventory, MdArrowBack } from 'react-icons/md';
-import { getWarehouseAvailableStock } from '../../../utils/stockCalculator';
+import { getWarehouseAvailableStock, getBatchAvailableStockMap } from '../../../utils/stockCalculator';
 import { fetchWorkflowSettings } from '../../../service/workflowSettingsService';
 import { GRNFormValues, LocationItem, ProductItem, VendorItem } from './types/grnTypes';
 import { fetchGRNMetadata, submitGRN } from './services/grnService';
-import { catalogHasTileProducts } from '../../../utils/looseUomHelpers';
 import { GRNHeaderSection } from './components/GRNHeaderSection';
 import { GRNTilesSection } from './components/GRNTilesSection';
 import { GRNStandardItemsSection } from './components/GRNStandardItemsSection';
@@ -50,12 +49,8 @@ const AddGRN: React.FC = () => {
   const navigate = useNavigate();
 
   const getLocationStock = (productName: string, warehouseName: string): number => {
-    if (!productName || !warehouseName) return 0;
-    if (stockDataset) {
-      return getWarehouseAvailableStock(productName, warehouseName, stockDataset);
-    }
-    const p = productList.find((pr) => (pr.product_name || '').toLowerCase() === productName.toLowerCase());
-    return Number(p?.current_stock || 0);
+    if (!productName || !warehouseName || !stockDataset) return 0;
+    return getWarehouseAvailableStock(productName, warehouseName, stockDataset);
   };
 
   useEffect(() => {
@@ -65,7 +60,12 @@ const AddGRN: React.FC = () => {
         const data = await fetchGRNMetadata(id, prefLoc);
         if (data.stockDataset) setStockDataset(data.stockDataset);
         setVendors(data.vendors || []);
-        setProductList(data.productList || data.products || []);
+        const rawProds = data.productList || data.products || [];
+        const stockMap = await getBatchAvailableStockMap(rawProds, data.stockDataset);
+        setProductList(rawProds.map((p: any) => ({
+          ...p,
+          _calculatedStock: stockMap[String(p.product_name || '').trim().toLowerCase()] ?? 0,
+        })));
         setLocations(data.locations || []);
         fetchWorkflowSettings().then(setWorkflowSettings).catch(() => {});
 
@@ -187,7 +187,6 @@ const AddGRN: React.FC = () => {
                   handleChange={handleChange}
                   vendors={vendors}
                   locations={locations}
-                  hasTileProducts={catalogHasTileProducts(productList)}
                   workflowSettings={workflowSettings}
                 />
 

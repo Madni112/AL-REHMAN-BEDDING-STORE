@@ -67,12 +67,14 @@ export const OpeningStockBatchRow: React.FC<OpeningStockBatchRowProps> = ({
     )
         .slice()
         .sort((a: any, b: any) =>
-            (Number(b.current_stock) || 0) - (Number(a.current_stock) || 0) ||
+            ((b as any)._calculatedStock ?? 0) - ((a as any)._calculatedStock ?? 0) ||
             String(a.product_name || '').localeCompare(String(b.product_name || ''))
         )
         .slice(0, 60);
 
-    const rowProductKey = String(item.itemName || '').trim().toLowerCase();
+    const rowName = String(item.itemName || '').trim().toLowerCase();
+    const rowCode = String(item.itemCode || '').trim().toLowerCase();
+    const rowProductKey = rowName ? `${rowCode}:::${rowName}` : '';
     const isDuplicateRow = !!rowProductKey && duplicateProductKeys.has(rowProductKey);
     const productInputRed = Boolean(lineError?.itemName) || isDuplicateRow;
 
@@ -288,7 +290,7 @@ export const OpeningStockBatchRow: React.FC<OpeningStockBatchRowProps> = ({
                                         1 {uomDisplay} = {packingPcs} {looseShort}
                                     </span>
                                     <span className="font-bold text-slate-700 dark:text-slate-300 font-mono">
-                                        Stock: {stockInfo.totalStock} {mainShort}
+                                        Stock: {stockInfo.boxes} {mainShort}{stockInfo.loose > 0 ? ` + ${stockInfo.loose} ${looseShort}` : ''}
                                     </span>
                                 </div>
                             )}
@@ -299,7 +301,7 @@ export const OpeningStockBatchRow: React.FC<OpeningStockBatchRowProps> = ({
                                 type="number"
                                 step="any"
                                 name={`items.${index}.qty`}
-                                min="0.001"
+                                min="0"
                                 onKeyDown={blockInvalidChar}
                                 onChange={handleChange}
                                 value={item.qty}

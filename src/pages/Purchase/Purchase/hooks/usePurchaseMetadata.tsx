@@ -3,7 +3,6 @@ import { supabase, fetchAllPages } from '../../../../Context/supabaseClient';
 import { toast } from 'react-hot-toast';
 import { fetchWorkflowSettings } from '../../../../service/workflowSettingsService';
 import { fetchStockDataset, getTotalAvailableStock } from '../../../../utils/stockCalculator';
-import { enrichProductsWithCachedLoose } from '../../../../utils/looseUomHelpers';
 
 export const usePurchaseMetadata = (
   id?: string,
@@ -53,11 +52,14 @@ export const usePurchaseMetadata = (
       try {
         setMetadataLoading(true);
 
-        const [vendorRes, countRes, locRes, bankRes] = await Promise.all([
+        const [vendorRes, countRes, locRes, bankRes, prodRes] = await Promise.all([
           fetchAllPages(supabase.from('vendors').select('*')),
           supabase.from('supplier_purchases').select('*', { count: 'exact', head: true }),
           supabase.from('inventory_locations').select('id, name').order('name', { ascending: true }),
-          fetchAllPages(supabase.from('banks').select('id, bankName, accountTitle, accountNumber'))
+          fetchAllPages(supabase.from('banks').select('id, bankName, accountTitle, accountNumber')),
+          fetchAllPages(supabase.from('products').select(
+            'id, product_name, purchase_price, uom, current_stock, item_sr_no, pieces_per_box, pcs_per_box, pieces_per_packing, category, sub_category, sub_sub_category, scenario_name, product_description, allow_loose_sales, loose_uom, loose_conversion_ratio, loose_sale_price, loose_purchase_price'
+          ))
         ]);
 
         if (countRes.count !== null && countRes.count !== undefined) {
@@ -77,16 +79,15 @@ export const usePurchaseMetadata = (
         if (locRes.data) setLocations(locRes.data);
         if (bankRes.data) setBankAccountsList(bankRes.data);
 
-        let { data: prodData, error: prodErr } = await fetchAllPages(supabase.from('products').select(
-          'id, product_name, purchase_price, uom, current_stock, item_sr_no, pieces_per_box, pcs_per_box, pieces_per_packing, category, sub_category, sub_sub_category, scenario_name, product_description, allow_loose_sales, loose_uom, loose_conversion_ratio, loose_sale_price, loose_purchase_price, multi_loose_units'
-        ));
-        if (prodErr && (prodErr.message?.includes('multi_loose_units') || prodErr.message?.includes('allow_loose_sales') || prodErr.code === '42703')) {
+        let prodData = prodRes.data;
+        const prodErr = prodRes.error;
+        if (prodErr && (prodErr.message?.includes('allow_loose_sales') || prodErr.code === '42703')) {
           const fallbackRes = await fetchAllPages(supabase.from('products').select(
             'id, product_name, purchase_price, uom, current_stock, item_sr_no, pieces_per_box, pcs_per_box, pieces_per_packing, category, sub_category, sub_sub_category, scenario_name, product_description'
           ));
           prodData = fallbackRes.data;
         }
-        if (prodData) setProductList(enrichProductsWithCachedLoose(prodData));
+        if (prodData) setProductList(prodData);
 
         fetchStockDataset().then(ds => {
           if (ds) setStockDataset(ds);
@@ -178,7 +179,7 @@ export const usePurchaseMetadata = (
               const val = await getTotalAvailableStock(p.product_name, stockDataset);
               map[name] = val;
             } catch {
-              map[name] = Number(p.current_stock || 0);
+              map[name] = 0;
             }
           }
         }
@@ -186,7 +187,7 @@ export const usePurchaseMetadata = (
       productList.forEach(p => {
         const name = (p.product_name || '').toLowerCase().trim();
         if (map[name] === undefined) {
-          map[name] = Number(p.current_stock || 0);
+          map[name] = 0;
         }
       });
       if (!isCancelled) {

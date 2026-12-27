@@ -124,15 +124,7 @@ export const emptyItemRow = (): OpeningStockItemRow => ({
 export const fmtMoney = (val: number): string =>
     val.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-export const assertNoDuplicateRows = (rows: any[]): string | null => {
-    const seen: Record<string, number> = {};
-    for (let i = 0; i < rows.length; i++) {
-        const key = String(rows[i].itemName || '').trim().toLowerCase();
-        if (seen[key] !== undefined) {
-            return `Cannot save — "${rows[i].itemName}" is added in both row ${seen[key] + 1} and row ${i + 1}. Please remove the duplicate line.`;
-        }
-        seen[key] = i;
-    }
+export const assertNoDuplicateRows = (_rows: any[]): string | null => {
     return null;
 };
 
@@ -149,6 +141,7 @@ export const buildPayloads = (rows: any[], stockNoValue: string, header: any, pr
         const bQty = Number(r.boxQty || 0);
         const lPcs = Number(r.loosePcs || 0);
         const quantity = isPack ? Number((bQty + (pcsPerBox > 0 ? lPcs / pcsPerBox : 0)).toFixed(3)) : (Number(r.qty) || 0);
+      const qty = quantity;
         const totalValuation = isPack
             ? (bQty * unitCost) + (lPcs * pcCost)
             : quantity * unitCost;
@@ -156,13 +149,13 @@ export const buildPayloads = (rows: any[], stockNoValue: string, header: any, pr
         const exp = r.expiryDate ? r.expiryDate : null;
         return {
             stock_no: stockNoValue,
-            stockno: stockNoValue,
+            stockNo: stockNoValue,
             item_code: r.itemCode || '',
-            skucode: r.itemCode || '',
+            skuCode: r.itemCode || '',
             product_name: r.itemName,
-            itemname: r.itemName,
+            itemName: r.itemName,
             batch_number: header.batchNumber || '',
-            batchnumber: header.batchNumber || '',
+            batchNumber: header.batchNumber || '',
             location: header.location,
             qty: quantity,
             quantity: quantity,
@@ -171,9 +164,9 @@ export const buildPayloads = (rows: any[], stockNoValue: string, header: any, pr
             amount: totalValuation,
             total_amount: totalValuation,
             opening_date: header.openingDate,
-            openingdate: header.openingDate,
+            openingDate: header.openingDate,
             expiry_date: exp,
-            expirydate: exp
+            expiryDate: exp
         };
     });
 
@@ -184,18 +177,4 @@ export const aggregateByProduct = (rows: any[]): Record<string, number> => {
         if (key) map[key] = (map[key] || 0) + (Number(r.qty ?? r.quantity) || 0);
     });
     return map;
-};
-
-export const updateProductStock = async (nameKey: string, delta: number) => {
-    if (!nameKey || delta === 0) return;
-    const { data: prod } = await supabase
-        .from('products')
-        .select('id, current_stock')
-        .ilike('product_name', nameKey)
-        .maybeSingle();
-
-    if (prod) {
-        const next = Math.max(0, (Number(prod.current_stock) || 0) + delta);
-        await supabase.from('products').update({ current_stock: next }).eq('id', prod.id);
-    }
 };

@@ -251,6 +251,8 @@ export const SalesReturnHeader: React.FC<SalesReturnHeaderProps> = ({
                               rate: 0,
                               uom: 'Nos'
                             }]);
+                            setFieldValue('showTileSection', false);
+                            setFieldValue('tileItems', []);
                           }}
                           className="text-[10px] text-emerald-600 hover:underline font-bold"
                         >
@@ -287,6 +289,8 @@ export const SalesReturnHeader: React.FC<SalesReturnHeaderProps> = ({
                                 rate: 0,
                                 uom: 'Nos'
                               }]);
+                              setFieldValue('showTileSection', false);
+                              setFieldValue('tileItems', []);
                               setIsInvDropdownOpen(false);
                             } else if (filteredInvoices[highlightedInvIndex - 1]) {
                               const inv = filteredInvoices[highlightedInvIndex - 1];
@@ -303,19 +307,63 @@ export const SalesReturnHeader: React.FC<SalesReturnHeaderProps> = ({
                               // Auto-populate all line items from the selected invoice
                               const rawItems = Array.isArray(inv.items) ? inv.items : [];
                               if (rawItems.length > 0) {
-                                const populated = rawItems.map((pi: any) => ({
-                                  skuCode: pi.skuCode || pi.sku || '',
-                                  itemName: pi.itemName || pi.product_name || '',
-                                  warehouse: pi.warehouse || inv.dispatch_warehouse || locations[0]?.name || 'Main Warehouse',
-                                  qty: Number(pi.qty || pi.quantity || 1),
-                                  originalQty: Number(pi.qty || pi.quantity || 1),
-                                  discountPer: Number(pi.discountPer || 0),
-                                  discountAmt: Number(pi.discountAmt || 0),
-                                  rate: Number(pi.rp ?? pi.rate ?? pi.sale_price ?? pi.price ?? 0),
-                                  uom: pi.uom || 'Nos'
-                                }));
-                                setFieldValue('items', populated);
-                                toast.success(`Loaded ${populated.length} items from ${formattedInv}! You can now adjust quantities, prices, or remove rows.`);
+                                const normalRaw = rawItems.filter((pi: any) => !pi.isTileItem);
+                                const tileRaw = rawItems.filter((pi: any) => Boolean(pi.isTileItem));
+                                const defaultWh = inv.dispatch_warehouse || locations[0]?.name || 'Main Warehouse';
+
+                                const populatedNormal = normalRaw.length > 0
+                                  ? normalRaw.map((pi: any) => ({
+                                      skuCode: pi.skuCode || pi.sku || '',
+                                      itemName: pi.itemName || pi.product_name || '',
+                                      warehouse: pi.warehouse || defaultWh,
+                                      qty: Number(pi.qty || pi.quantity || 1),
+                                      originalQty: Number(pi.qty || pi.quantity || 1),
+                                      discountPer: Number(pi.discountPer || 0),
+                                      discountAmt: Number(pi.discountAmt || 0),
+                                      rate: Number(pi.rp ?? pi.rate ?? pi.sale_price ?? pi.price ?? 0),
+                                      uom: pi.uom || 'Nos'
+                                    }))
+                                  : [{
+                                      skuCode: '',
+                                      itemName: '',
+                                      warehouse: defaultWh,
+                                      qty: 1,
+                                      rate: 0,
+                                      uom: 'Nos'
+                                    }];
+                                setFieldValue('items', populatedNormal);
+
+                                if (tileRaw.length > 0) {
+                                  const populatedTiles = tileRaw.map((pi: any) => {
+                                    const pcsPerBox = Number(pi.piecesPerBox || pi.pieces_per_box || pi.pcs_per_box || 0);
+                                    const sqmPerBox = Number(pi.sqmPerBox || pi.sqm_per_box || 0);
+                                    const boxQty = Number(pi.boxQty || 0);
+                                    const loosePcs = Number(pi.loosePcs || 0);
+                                    const qty = pcsPerBox > 0 ? boxQty + loosePcs / pcsPerBox : Number(pi.qty || pi.quantity || 0);
+                                    return {
+                                      skuCode: pi.skuCode || pi.sku || '',
+                                      itemName: pi.itemName || pi.product_name || '',
+                                      warehouse: pi.warehouse || defaultWh,
+                                      boxQty,
+                                      loosePcs,
+                                      qty,
+                                      piecesPerBox: pcsPerBox,
+                                      sqmPerBox,
+                                      pricePerBox: Number(pi.pricePerBox ?? pi.rp ?? pi.rate ?? 0),
+                                      pricePerSqm: Number(pi.pricePerSqm || 0),
+                                      pricePerPiece: Number(pi.pricePerPiece || 0),
+                                      totalAmount: Number(pi.totalAmount ?? pi.netTotal ?? pi.amount ?? 0),
+                                      totalSqm: Number(pi.totalSqm || 0),
+                                      isTileItem: true,
+                                    };
+                                  });
+                                  setFieldValue('showTileSection', true);
+                                  setFieldValue('tileItems', populatedTiles);
+                                } else {
+                                  setFieldValue('showTileSection', false);
+                                  setFieldValue('tileItems', []);
+                                }
+                                toast.success(`Loaded ${rawItems.length} items from ${formattedInv}! You can now adjust quantities, prices, or remove rows.`);
                               }
 
                               setIsInvDropdownOpen(false);
@@ -354,6 +402,8 @@ export const SalesReturnHeader: React.FC<SalesReturnHeaderProps> = ({
                               rate: 0,
                               uom: 'Nos'
                             }]);
+                            setFieldValue('showTileSection', false);
+                            setFieldValue('tileItems', []);
                             setIsInvDropdownOpen(false);
                           }}
                           className={`p-2.5 cursor-pointer text-xs flex justify-between items-center transition ${

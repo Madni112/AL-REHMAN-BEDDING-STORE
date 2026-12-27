@@ -2,11 +2,43 @@ import React from 'react';
 import { MdInfoOutline, MdClose } from 'react-icons/md';
 import Spinner from '../../../../../ui/Spinner';
 import { ProductCatalogItem } from '../types/productListTypes';
-import {
-  decomposeStockIntoChain,
-  getProductLooseChainText,
-  LooseChainBadge,
-} from '../../../../../utils/looseUomHelpers';
+
+const splitBreakdownBoxPcs = (
+  val: number,
+  pcsPerBox: number,
+  uomLabel: string,
+  looseLabel: string
+): { primary: string; secondary: string | null } => {
+  const sign = val < 0 ? '-' : '';
+  const absVal = Math.abs(val);
+  let boxes = Math.floor(absVal);
+  let loose = Math.round((absVal - boxes) * pcsPerBox);
+  if (loose === pcsPerBox) {
+    boxes += 1;
+    loose = 0;
+  }
+  if (boxes === 0 && loose > 0) {
+    return { primary: `${sign}${loose} ${looseLabel}`, secondary: null };
+  }
+  return {
+    primary: `${sign}${boxes.toLocaleString()} ${uomLabel}`,
+    secondary: loose > 0 ? `+${loose} ${looseLabel}` : null,
+  };
+};
+
+const formatBreakdownInline = (
+  val: number,
+  isLoose: boolean,
+  pcsPerBox: number,
+  uomLabel: string,
+  looseLabel: string
+): string => {
+  if (isLoose && pcsPerBox > 1) {
+    const { primary, secondary } = splitBreakdownBoxPcs(val, pcsPerBox, uomLabel, looseLabel);
+    return secondary ? `${primary} ${secondary}` : primary;
+  }
+  return `${val.toLocaleString()} ${uomLabel}`;
+};
 
 interface ProductStockBreakdownModalProps {
   selectedStockBreakdown: ProductCatalogItem | null;
@@ -23,46 +55,6 @@ export const ProductStockBreakdownModal: React.FC<ProductStockBreakdownModalProp
   setSelectedModalWarehouse,
   masterLocations,
 }) => {
-  const [selectedViewUom, setSelectedViewUom] = React.useState<string>('ALL');
-
-  React.useEffect(() => {
-    setSelectedViewUom('ALL');
-  }, [selectedStockBreakdown?.id, selectedStockBreakdown?.product_name]);
-
-  const uomOptions = React.useMemo(() => {
-    if (!selectedStockBreakdown) return [];
-    const baseUom = String(selectedStockBreakdown.uom || 'PCS').trim().toUpperCase();
-    const seen = new Set<string>([baseUom]);
-    const list: { uom: string; cumulativeRatio: number }[] = [{ uom: baseUom, cumulativeRatio: 1 }];
-
-    const multi = Array.isArray(selectedStockBreakdown.multi_loose_units)
-      ? selectedStockBreakdown.multi_loose_units
-      : [];
-
-    if (multi.length > 0) {
-      let runningRatio = 1;
-      multi.forEach((t: any) => {
-        const u = String(t?.uom || '').trim().toUpperCase();
-        const r = Number(t?.ratio) || 0;
-        if (!u || r <= 0 || seen.has(u)) return;
-        seen.add(u);
-        runningRatio *= r;
-        list.push({ uom: u, cumulativeRatio: runningRatio });
-      });
-    } else if (
-      selectedStockBreakdown.allow_loose_sales &&
-      selectedStockBreakdown.loose_uom &&
-      Number(selectedStockBreakdown.loose_conversion_ratio || 0) > 1
-    ) {
-      const u = String(selectedStockBreakdown.loose_uom).trim().toUpperCase();
-      if (u && !seen.has(u)) {
-        list.push({ uom: u, cumulativeRatio: Number(selectedStockBreakdown.loose_conversion_ratio) });
-      }
-    }
-
-    return list;
-  }, [selectedStockBreakdown]);
-
   if (!selectedStockBreakdown) return null;
 
   return (
@@ -71,13 +63,7 @@ export const ProductStockBreakdownModal: React.FC<ProductStockBreakdownModalProp
         {/* Header */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 dark:border-strokedark bg-slate-50 dark:bg-meta-4/30">
           <div className="flex items-center gap-3 min-w-0">
-            <div
-              style={{
-                backgroundColor: 'color-mix(in srgb, var(--color-primary, #0D1540) 12%, transparent)',
-                color: 'var(--color-primary, #0D1540)',
-              }}
-              className="p-2.5 rounded-xl"
-            >
+            <div className="p-2.5 bg-emerald-100 dark:bg-emerald-900/40 text-emerald-600 dark:text-emerald-300 rounded-xl">
               <MdInfoOutline size={22} />
             </div>
             <div className="flex-1 min-w-0">
@@ -91,24 +77,16 @@ export const ProductStockBreakdownModal: React.FC<ProductStockBreakdownModalProp
                   </span>
                 )}
                 {selectedStockBreakdown.category && (
-                  <span
-                    style={{
-                      backgroundColor: 'color-mix(in srgb, var(--color-primary, #0D1540) 10%, transparent)',
-                      borderColor: 'color-mix(in srgb, var(--color-primary, #0D1540) 25%, transparent)',
-                      color: 'var(--color-primary, #0D1540)',
-                    }}
-                    className="text-[10px] font-bold px-2 py-0.5 rounded border"
-                  >
+                  <span className="text-[10px] font-bold bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 px-2 py-0.5 rounded border border-emerald-200 dark:border-emerald-800">
                     {selectedStockBreakdown.category}
                   </span>
                 )}
               </div>
               <p
-                className="text-xs font-semibold text-slate-600 dark:text-slate-400 truncate mt-1 flex items-center gap-2"
+                className="text-xs font-semibold text-slate-600 dark:text-slate-400 truncate mt-1"
                 title={selectedStockBreakdown.product_name}
               >
-                <span>{selectedStockBreakdown.product_name}</span>
-                <LooseChainBadge product={selectedStockBreakdown} />
+                {selectedStockBreakdown.product_name}
               </p>
             </div>
           </div>
@@ -123,37 +101,13 @@ export const ProductStockBreakdownModal: React.FC<ProductStockBreakdownModalProp
 
         {/* Warehouse Switcher */}
         <div className="px-6 pt-3.5 pb-2.5 bg-slate-50/50 dark:bg-meta-4/10 border-b border-slate-100 dark:border-strokedark/50">
-          <div className="flex items-center justify-between gap-2 flex-wrap mb-2">
+          <div className="flex items-center justify-between mb-2">
             <label className="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
               Select Location:
             </label>
-            <div className="flex items-center gap-3">
-              {uomOptions.length > 1 && (
-                <div className="flex items-center gap-1.5">
-                  <span className="text-[11px] text-slate-400 font-medium">View UOM:</span>
-                  <select
-                    value={selectedViewUom}
-                    onChange={(e) => setSelectedViewUom(e.target.value)}
-                    style={{
-                      borderColor: 'color-mix(in srgb, var(--color-primary, #0D1540) 35%, transparent)',
-                      color: 'var(--color-primary, #0D1540)',
-                    }}
-                    className="rounded-lg border bg-white dark:bg-boxdark px-2 py-0.5 text-[11px] font-mono font-bold outline-none cursor-pointer shadow-2xs"
-                    title="Convert all breakdown figures to a specific UOM"
-                  >
-                    <option value="ALL">All (Compound)</option>
-                    {uomOptions.map((opt) => (
-                      <option key={opt.uom} value={opt.uom}>
-                        {opt.uom}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              )}
-              <span className="text-[11px] text-slate-400 font-medium">
-                Active Filter: <strong className="text-slate-700 dark:text-slate-200">{selectedModalWarehouse}</strong>
-              </span>
-            </div>
+            <span className="text-[11px] text-slate-400 font-medium">
+              Active Filter: <strong className="text-slate-700 dark:text-slate-200">{selectedModalWarehouse}</strong>
+            </span>
           </div>
           <div className="flex items-center gap-2 overflow-x-auto pb-1.5 scrollbar-hide">
             {(() => {
@@ -179,19 +133,10 @@ export const ProductStockBreakdownModal: React.FC<ProductStockBreakdownModalProp
                   <button
                     key={tab}
                     onClick={() => setSelectedModalWarehouse(tab)}
-                    style={
-                      isSelected
-                        ? {
-                            backgroundColor: 'var(--color-primary, #0D1540)',
-                            borderColor: 'var(--color-primary, #0D1540)',
-                            color: '#ffffff',
-                          }
-                        : undefined
-                    }
                     className={`whitespace-nowrap px-3.5 py-1.5 rounded-xl text-xs font-bold border transition flex items-center gap-1.5 cursor-pointer ${
                       isSelected
-                        ? 'shadow-sm'
-                        : 'bg-white dark:bg-boxdark border-slate-200 dark:border-strokedark text-slate-600 dark:text-slate-300 hover:![border-color:color-mix(in_srgb,var(--color-primary,#0D1540)_45%,transparent)] hover:![color:var(--color-primary,#0D1540)]'
+                        ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm'
+                        : 'bg-white dark:bg-boxdark border-slate-200 dark:border-strokedark text-slate-600 dark:text-slate-300 hover:border-emerald-300 dark:hover:border-emerald-700 hover:text-emerald-600'
                     }`}
                   >
                     <span>{tab === 'Global / Unassigned' ? 'Unassigned' : tab}</span>
@@ -199,11 +144,34 @@ export const ProductStockBreakdownModal: React.FC<ProductStockBreakdownModalProp
                       <span
                         className={`text-[10px] font-mono px-1.5 py-0.2 rounded-md ${
                           isSelected
-                            ? 'bg-white/20 text-white'
+                            ? 'bg-emerald-700/60 text-white'
                             : 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400'
                         }`}
                       >
-                        {whAvail !== 0 ? Number(whAvail).toLocaleString(undefined, { maximumFractionDigits: 2 }) : '0'}
+                        {(() => {
+                          const _isTile = Boolean(
+                            String(selectedStockBreakdown.uom || '').toLowerCase().includes('box') ||
+                              ((String(selectedStockBreakdown.category || '').toLowerCase().includes('tile') ||
+                                String(selectedStockBreakdown.scenario_name || '').toLowerCase().includes('tile')) &&
+                                (Number(selectedStockBreakdown.pieces_per_box || selectedStockBreakdown.pcs_per_box || 0) > 1 ||
+                                  String(selectedStockBreakdown.scenario_name || '').toLowerCase().includes('tile')))
+                          );
+                          const _isLoose = Boolean(
+                            selectedStockBreakdown.allow_loose_sales ||
+                              Number(selectedStockBreakdown.loose_conversion_ratio || 0) > 1 ||
+                              _isTile
+                          );
+                          const _rawPcs = Number(
+                            selectedStockBreakdown.loose_conversion_ratio ||
+                              selectedStockBreakdown.pieces_per_box ||
+                              selectedStockBreakdown.pcs_per_box ||
+                              0
+                          );
+                          const _pcsPerBox = _rawPcs > 1 ? _rawPcs : _isTile ? 4 : 1;
+                          const _uomLabel = selectedStockBreakdown.uom || (_isTile ? 'Boxes' : 'PCS');
+                          const _looseLabel = selectedStockBreakdown.loose_uom || 'Pcs';
+                          return formatBreakdownInline(Number(whAvail), _isLoose, _pcsPerBox, _uomLabel, _looseLabel);
+                        })()}
                       </span>
                     )}
                   </button>
@@ -234,100 +202,43 @@ export const ProductStockBreakdownModal: React.FC<ProductStockBreakdownModalProp
               Number(selectedStockBreakdown.loose_conversion_ratio || 0) > 1 ||
               isTile
           );
+          const rawPcs = Number(
+            selectedStockBreakdown.loose_conversion_ratio ||
+              selectedStockBreakdown.pieces_per_box ||
+              selectedStockBreakdown.pcs_per_box ||
+              0
+          );
+          const pcsPerBox = rawPcs > 1 ? rawPcs : isTile ? 4 : 1;
           const uomLabel = selectedStockBreakdown.uom || (isTile ? 'Boxes' : 'PCS');
-          const looseChainSummary = getProductLooseChainText(selectedStockBreakdown);
+          const looseLabel = selectedStockBreakdown.loose_uom || 'Pcs';
 
           const formatVal = (val: number) => {
-            const num = Number(val) || 0;
-
-            if (selectedViewUom !== 'ALL') {
-              const targetOpt = uomOptions.find((o) => o.uom === selectedViewUom);
-              const ratio = targetOpt?.cumulativeRatio || 1;
-              const converted = Number((num * ratio).toFixed(4));
-              return (
-                <span
-                  className={`font-bold font-mono ${
-                    num > 0
-                      ? 'text-slate-800 dark:text-slate-100'
-                      : num < 0
-                      ? 'text-rose-600 dark:text-rose-400'
-                      : 'text-slate-500 dark:text-slate-400'
-                  }`}
-                >
-                  {converted.toLocaleString(undefined, { maximumFractionDigits: 4 })} {selectedViewUom}
-                </span>
-              );
-            }
-
-            const decomposed = decomposeStockIntoChain(num, uomLabel, selectedStockBreakdown);
-
-            if (decomposed.hasLoose) {
-              const basePart = decomposed.parts[0];
-              const decomposedSubMap = new Map(
-                decomposed.parts.slice(1).map((p) => [p.uom.toUpperCase(), p.qty])
-              );
-              // Always show all UOM tier pills in compound view, even when stock is a whole number
-              const allSubParts =
-                uomOptions.length > 1
-                  ? uomOptions.slice(1).map((opt) => ({
-                      uom: opt.uom,
-                      qty: decomposedSubMap.get(opt.uom.toUpperCase()) ?? 0,
-                    }))
-                  : decomposed.parts.slice(1);
-
+            if (isLoose && pcsPerBox > 1) {
+              const { primary, secondary } = splitBreakdownBoxPcs(val, pcsPerBox, uomLabel, looseLabel);
               return (
                 <div className="text-right flex flex-col items-end leading-tight">
                   <span
                     className={`font-bold font-mono ${
-                      num > 0
-                        ? 'text-slate-800 dark:text-slate-100'
-                        : num < 0
-                        ? 'text-rose-600 dark:text-rose-400'
-                        : 'text-slate-500 dark:text-slate-400'
+                      val > 0 ? 'text-slate-800 dark:text-slate-100' : 'text-slate-500 dark:text-slate-400'
                     }`}
                   >
-                    {basePart ? `${basePart.qty.toLocaleString()} ${basePart.uom}` : `0 ${uomLabel}`}
+                    {primary}
                   </span>
-                  {allSubParts.length > 0 && (
-                    <div className="flex items-center gap-1 flex-wrap justify-end mt-0.5">
-                      {allSubParts.map((sp, sIdx) => (
-                        <span
-                          key={sIdx}
-                          style={{
-                            backgroundColor:
-                              sp.qty > 0
-                                ? 'color-mix(in srgb, var(--color-primary, #0D1540) 12%, transparent)'
-                                : 'color-mix(in srgb, var(--color-primary, #0D1540) 5%, transparent)',
-                            borderColor:
-                              sp.qty > 0
-                                ? 'color-mix(in srgb, var(--color-primary, #0D1540) 30%, transparent)'
-                                : 'color-mix(in srgb, var(--color-primary, #0D1540) 15%, transparent)',
-                            color: 'var(--color-primary, #0D1540)',
-                          }}
-                          className={`text-[10px] font-bold font-mono px-1.5 py-0.2 rounded border ${
-                            sp.qty === 0 ? 'opacity-65' : ''
-                          }`}
-                        >
-                          {num < 0 && sp.qty > 0 ? '-' : '+'}{sp.qty.toLocaleString()} {sp.uom}
-                        </span>
-                      ))}
-                    </div>
+                  {secondary && (
+                    <span className="text-[10px] font-bold font-mono text-teal-600 dark:text-teal-400">
+                      {secondary}
+                    </span>
                   )}
                 </div>
               );
             }
-
             return (
               <span
                 className={`font-bold font-mono ${
-                  num > 0
-                    ? 'text-slate-800 dark:text-slate-100'
-                    : num < 0
-                    ? 'text-rose-600 dark:text-rose-400'
-                    : 'text-slate-500 dark:text-slate-400'
+                  val > 0 ? 'text-slate-800 dark:text-slate-100' : 'text-slate-500 dark:text-slate-400'
                 }`}
               >
-                {num.toLocaleString(undefined, { maximumFractionDigits: 2 })} {uomLabel}
+                {val.toLocaleString(undefined, { maximumFractionDigits: 2 })} {uomLabel}
               </span>
             );
           };
@@ -388,39 +299,16 @@ export const ProductStockBreakdownModal: React.FC<ProductStockBreakdownModalProp
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   {/* Left: Inventory Inflow */}
                   <div className="rounded-xl border border-slate-200 dark:border-strokedark p-4 bg-white dark:bg-boxdark space-y-3">
-                    <div className="flex items-center justify-between gap-2 pb-2 border-b border-slate-100 dark:border-strokedark">
-                      <span
-                        style={{ color: 'var(--color-primary, #0D1540)' }}
-                        className="text-xs font-bold uppercase tracking-wider flex items-center gap-1.5 shrink-0"
-                      >
-                        <span
-                          style={{ backgroundColor: 'var(--color-primary, #0D1540)' }}
-                          className="w-2 h-2 rounded-full"
-                        ></span>
+                    <div className="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-strokedark">
+                      <span className="text-xs font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-400 flex items-center gap-1.5">
+                        <span className="w-2 h-2 rounded-full bg-emerald-500"></span>
                         Inventory Inflow
                       </span>
-                      {looseChainSummary ? (
-                        <span
-                          style={{
-                            backgroundColor: 'color-mix(in srgb, var(--color-primary, #0D1540) 8%, transparent)',
-                            borderColor: 'color-mix(in srgb, var(--color-primary, #0D1540) 22%, transparent)',
-                            color: 'var(--color-primary, #0D1540)',
-                          }}
-                          className="text-[9.5px] font-bold px-2 py-0.5 rounded border font-mono"
-                        >
-                          {looseChainSummary}
+                      {selectedStockBreakdown.allow_loose_sales && (
+                        <span className="text-[9.5px] font-bold text-teal-700 dark:text-teal-300 bg-teal-50 dark:bg-teal-950/40 px-2 py-0.5 rounded">
+                          1 {uomLabel} = {pcsPerBox} {looseLabel}
                         </span>
-                      ) : selectedStockBreakdown.allow_loose_sales ? (
-                        <span
-                          style={{
-                            backgroundColor: 'color-mix(in srgb, var(--color-primary, #0D1540) 8%, transparent)',
-                            color: 'var(--color-primary, #0D1540)',
-                          }}
-                          className="text-[9.5px] font-bold px-2 py-0.5 rounded"
-                        >
-                          1 {uomLabel}
-                        </span>
-                      ) : null}
+                      )}
                     </div>
 
                     <div className="flex justify-between items-center py-1">
@@ -438,11 +326,6 @@ export const ProductStockBreakdownModal: React.FC<ProductStockBreakdownModalProp
                         )}
                       </div>
                       {formatVal(bData.purchased || 0)}
-                    </div>
-
-                    <div className="flex justify-between items-center py-1">
-                      <span className="text-xs text-slate-600 dark:text-slate-300 font-medium">Manufactured (Produced)</span>
-                      {formatVal(bData.manufactured || 0)}
                     </div>
 
                     {selectedModalWarehouse !== 'ALL' && (
@@ -474,11 +357,6 @@ export const ProductStockBreakdownModal: React.FC<ProductStockBreakdownModalProp
                         )}
                       </div>
                       {formatVal(bData.sold || 0)}
-                    </div>
-
-                    <div className="flex justify-between items-center py-1">
-                      <span className="text-xs text-slate-600 dark:text-slate-300 font-medium">Used in Manufacturing</span>
-                      {formatVal(bData.manufacturedOut || 0)}
                     </div>
 
                     {selectedModalWarehouse !== 'ALL' && (

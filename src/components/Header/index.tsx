@@ -34,6 +34,7 @@ import {
 import { useAuth } from '../../Context/Auth';
 import { getBrandConfig, detectIsAlm } from '../../utils/brand';
 import { getMasterThemePreset } from '../../constant/themeConfig';
+import { getBatchAvailableStockMap } from '../../utils/stockCalculator';
 import { supabase } from '../../Context/supabaseClient';
 import {
   isUserAudioEnabled,
@@ -366,13 +367,15 @@ const Header = (props: {
 
         // Parse Products
         if (prodRes.status === 'fulfilled' && Array.isArray(prodRes.value.data)) {
+          const stockMap = await getBatchAvailableStockMap(prodRes.value.data).catch(() => new Map<string, number>());
           prodRes.value.data.forEach((p: any) => {
             const price = Number(p.sales_price || p.retail_price || p.price || 0);
+            const liveStock = stockMap.get(String(p.id)) ?? stockMap.get(String(p.name || p.product_name || '').trim().toLowerCase());
             liveResults.push({
               id: `prod-${p.id}`,
               title: p.product_name || p.name || 'Product',
               subtitle: `${p.category ? p.category + ' • ' : ''}${p.item_sr_no ? 'SKU: ' + p.item_sr_no : ''} ${
-                p.current_stock !== undefined ? '• Stock: ' + p.current_stock : ''
+                liveStock !== undefined ? '• Stock: ' + liveStock : ''
               }`,
               category: 'Products',
               badge: price > 0 ? `Rs. ${price.toLocaleString()}` : 'Product',

@@ -130,21 +130,6 @@ const PurchaseReturnList = () => {
 
     try {
       setIsDeletingReturn(true);
-      const { data: targetRecord } = await supabase.from('purchase_returns').select('items, source_warehouse').eq('id', id).single();
-      if (targetRecord?.items) {
-        for (const item of targetRecord.items) {
-          const qty = Number(item.qty || item.quantity || 0);
-          const pName = item.itemName || item.product_name;
-
-          if (pName) {
-            // 1. Increase Master Product Stock (+)
-            const { data: prod } = await supabase.from('products').select('current_stock').ilike('product_name', pName).maybeSingle();
-            if (prod) {
-              await supabase.from('products').update({ current_stock: (Number(prod.current_stock) || 0) + qty }).ilike('product_name', pName);
-            }
-          }
-        }
-      }
       const { error } = await supabase.from('purchase_returns').delete().eq('id', id);
       if (error) throw error;
       toast.success('Return note removed and inventory restored cleanly!');

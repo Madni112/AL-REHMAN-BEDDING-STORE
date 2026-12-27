@@ -3,7 +3,6 @@ import { supabase, fetchAllPages } from '../../../../Context/supabaseClient';
 import { toast } from 'react-hot-toast';
 import { fetchWorkflowSettings } from '../../../../service/workflowSettingsService';
 import { fetchStockDataset, getTotalAvailableStock } from '../../../../utils/stockCalculator';
-import { enrichProductsWithCachedLoose } from '../../../../utils/looseUomHelpers';
 
 export const usePurchaseReturnMetadata = (
   editData: any,
@@ -62,7 +61,7 @@ export const usePurchaseReturnMetadata = (
         }));
         setLocations(normalizedLocs);
 
-        setProductList(enrichProductsWithCachedLoose(prodRes.data || []));
+        setProductList(prodRes.data || []);
         if (bankRes.data) setBankAccountsList(bankRes.data);
         if (purRes.data) setPurchaseOrdersList(purRes.data);
         if (pastPrRes.data) setPastPurchaseReturnsList(pastPrRes.data);
@@ -115,7 +114,7 @@ export const usePurchaseReturnMetadata = (
               const val = await getTotalAvailableStock(p.product_name, stockDataset);
               map[name] = val;
             } catch {
-              map[name] = Number(p.current_stock || 0);
+              map[name] = 0;
             }
           }
         }
@@ -123,7 +122,7 @@ export const usePurchaseReturnMetadata = (
       productList.forEach(p => {
         const name = (p.product_name || '').toLowerCase().trim();
         if (map[name] === undefined) {
-          map[name] = Number(p.current_stock || 0);
+          map[name] = 0;
         }
       });
       if (!isCancelled) {

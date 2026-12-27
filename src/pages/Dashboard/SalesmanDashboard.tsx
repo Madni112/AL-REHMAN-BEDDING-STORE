@@ -1,8 +1,9 @@
 import React, { useEffect, useState, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { supabase, fetchAllPages } from '../../Context/supabaseClient';
+import { fetchStockDataset } from '../../utils/stockCalculator';
 import { useAuth } from '../../Context/Auth';
-import Spinner from '../../ui/Spinner';
+import Loader from '../../common/Loader';
 import GlassCard from '../../ui/GlassCard';
 import StatCard from '../../ui/StatCard';
 import ActionCard from '../../ui/ActionCard';
@@ -137,14 +138,10 @@ const SalesmanDashboard: React.FC = () => {
       );
       setSalesmanList(uniqueSalesmen);
 
-      // 2. Fetch Live Stock Balances
-      const { data: stockData, error: stockErr } = await fetchAllPages(
-        supabase
-          .from('stock_balances')
-          .select('product_name, warehouse_name, quantity')
-      );
-
-      if (!stockErr && stockData) {
+      // 2. Fetch Live Stock Balances via stockCalculator
+      const stockDataset = await fetchStockDataset();
+      const stockData = stockDataset?.balances || [];
+      if (stockData.length > 0) {
         const productMap: Record<string, { a39: number; shop: number }> = {};
         stockData.forEach((row: any) => {
           const pName = (row.product_name || '').trim();
@@ -323,11 +320,7 @@ const SalesmanDashboard: React.FC = () => {
   }, [stockItems, searchStock]);
 
   if (loading) {
-    return (
-      <div className="flex h-96 items-center justify-center">
-        <Spinner />
-      </div>
-    );
+    return <Loader />;
   }
 
   const displayName = userName || (selectedSalesman !== 'ALL' ? selectedSalesman : 'Sales Partner');

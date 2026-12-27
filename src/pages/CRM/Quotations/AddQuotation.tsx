@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import Breadcrumb from '../../../components/Breadcrumbs/Breadcrumb';
 import { supabase } from '../../../Context/supabaseClient';
+import { getBatchAvailableStockMap } from '../../../utils/stockCalculator';
 import { useAuth } from '../../../Context/Auth';
 import { CustomerComboboxItem } from '../../../components/CustomerCombobox';
 import { fetchAllUomsSafe } from '../../../service/uomService';
@@ -155,7 +156,11 @@ const AddQuotation: React.FC = () => {
       }
 
       if (prodData) {
-        setProductsCatalog(prodData);
+        const stockMap = await getBatchAvailableStockMap(prodData);
+        setProductsCatalog(prodData.map((p: any) => ({
+          ...p,
+          _calculatedStock: stockMap[String(p.product_name || '').trim().toLowerCase()] ?? 0,
+        })));
       }
 
       // 3. Fetch Salesmen
@@ -222,7 +227,7 @@ const AddQuotation: React.FC = () => {
 
           loadedItems.forEach((it: any, idx: number) => {
             if (it.is_tile) {
-              const pcsPerBox = Number(it.pcs_per_box || 4);
+              const pcsPerBox = Number(it.pieces_per_box || it.pcs_per_box || 0);
               const sqmPerBox = Number(it.sqm_per_box || 1.44);
               const boxQty = Number(it.box_qty ?? it.qty ?? 1);
               const loosePcs = Number(it.loose_pcs ?? 0);
@@ -250,7 +255,7 @@ const AddQuotation: React.FC = () => {
                 discount_amount: Number(it.discount_amount || 0),
                 amount: Number(it.amount || 0),
                 notes: it.notes || '',
-                current_stock: it.current_stock,
+                current_stock: Number((it as any)._calculatedStock ?? 0),
                 is_tile: true
               });
             } else {
@@ -273,7 +278,7 @@ const AddQuotation: React.FC = () => {
                 allow_loose_sales: Boolean(it.allow_loose_sales || rawRatio > 1),
                 loose_uom: it.loose_uom || 'PCS',
                 loose_conversion_ratio: rawRatio,
-                current_stock: it.current_stock,
+                current_stock: Number((it as any)._calculatedStock ?? 0),
                 rate: Number(it.rate || 0),
                 discount_percent: Number(it.discount_percent || 0),
                 discount_amount: Number(it.discount_amount || 0),
@@ -419,7 +424,7 @@ const AddQuotation: React.FC = () => {
         allow_loose_sales: allowLoose,
         loose_uom: prod.loose_uom || 'PCS',
         loose_conversion_ratio: ratio,
-        current_stock: Number(prod.current_stock || 0),
+        current_stock: Number((prod as any)._calculatedStock ?? 0),
         bulk_qty: 1,
         loose_qty: 0,
         qty: 1,
@@ -495,7 +500,11 @@ const AddQuotation: React.FC = () => {
   const handleSelectTileProduct = (prod: any, index: number) => {
     setTileItems(prev => {
       const updated = [...prev];
-      const pcsPerBox = Math.max(1, Number(prod.pieces_per_box || prod.pcs_per_box || 4));
+      const pcsPerBox = Number(prod.pieces_per_box || prod.pcs_per_box || 0);
+      if (pcsPerBox <= 1) {
+        toast.error(`Missing pieces_per_box for tile "${prod.product_name || ''}".`);
+        return;
+      }
       const sqmPerBox = Math.max(0.01, Number(prod.sqm_per_box || (pcsPerBox * 0.36) || 1.44));
       const ratePerBox = Number(prod.retail_price || prod.sale_price || prod.sales_price || prod.mrp || prod.price || 0);
       const ratePerSqm = sqmPerBox > 0 ? Number((ratePerBox / sqmPerBox).toFixed(2)) : 0;
@@ -525,7 +534,7 @@ const AddQuotation: React.FC = () => {
         discount_amount: 0,
         amount: lineGross,
         notes: '',
-        current_stock: Number(prod.current_stock || 0),
+        current_stock: Number((prod as any)._calculatedStock ?? 0),
         is_tile: true
       };
 
@@ -544,7 +553,8 @@ const AddQuotation: React.FC = () => {
       const updated = [...prev];
       const item = { ...updated[tIdx] };
 
-      const pcsPerBox = Math.max(1, Number(item.pcs_per_box) || 4);
+      const pcsPerBox = Number(item.pieces_per_box || item.pcs_per_box || 0);
+      if (pcsPerBox <= 1) return;
       const sqmPerBox = Math.max(0.01, Number(item.sqm_per_box) || 1.44);
 
       let boxQty = Number(field === 'box_qty' ? val : item.box_qty || 0);
@@ -671,7 +681,7 @@ const AddQuotation: React.FC = () => {
         sub_category: it.sub_category,
         unit: 'Boxes',
         uom: 'Boxes',
-        qty: it.box_qty + (it.loose_pcs / (it.pcs_per_box || 4)),
+        qty: (it.pcs_per_box && Number(it.pcs_per_box) > 1) ? it.box_qty + (it.loose_pcs / Number(it.pcs_per_box)) : it.box_qty,
         box_qty: it.box_qty,
         loose_pcs: it.loose_pcs,
         total_sqm: it.total_sqm,
@@ -728,6 +738,12 @@ const AddQuotation: React.FC = () => {
             .eq('id', id);
         } catch (_) {}
 
+        try {
+          const cached = JSON.parse(localStorage.getItem('zac_quotations_records') || '[]');
+          const updated = cached.map((q: any) => String(q.id) === String(id) ? { ...q, ...payload } : q);
+          localStorage.setItem('zac_quotations_records', JSON.stringify(updated));
+        } catch (_) {}
+
         toast.success('Quotation updated successfully!');
       } else {
         let cloudId = null;
@@ -745,6 +761,11 @@ const AddQuotation: React.FC = () => {
 
         savedId = cloudId || `LOCAL-${Date.now()}`;
         payload.id = savedId;
+
+        try {
+          const cached = JSON.parse(localStorage.getItem('zac_quotations_records') || '[]');
+          localStorage.setItem('zac_quotations_records', JSON.stringify([payload, ...cached]));
+        } catch (_) {}
 
         toast.success('Quotation generated successfully!');
       }

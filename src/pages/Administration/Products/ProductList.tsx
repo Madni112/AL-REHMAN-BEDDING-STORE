@@ -3,10 +3,9 @@ import { useNavigate } from 'react-router-dom';
 import { supabase, fetchAllPages } from '../../../Context/supabaseClient';
 import { toast } from 'react-hot-toast';
 import TablePagination from '../../../components/TablePagination';
-import { getDetailedBreakdown } from '../../../utils/stockCalculator';
+import { getDetailedBreakdown, getBatchAvailableStockMap } from '../../../utils/stockCalculator';
 import { useAuth } from '../../../Context/Auth';
 import { ProductCatalogItem, SortConfig } from './list/types/productListTypes';
-import { enrichProductsWithCachedLoose } from '../../../utils/looseUomHelpers';
 import {
   fetchInventoryProductsLegacy,
   loadServerPage,
@@ -47,7 +46,11 @@ const ProductList: React.FC = () => {
     try {
       setLoading(true);
       const unified = await fetchInventoryProductsLegacy(setMasterLocations);
-      setProducts(enrichProductsWithCachedLoose(unified));
+      const stockMap = await getBatchAvailableStockMap(unified);
+      setProducts(unified.map((p: any) => ({
+        ...p,
+        _calculatedStock: stockMap[String(p.product_name || '').trim().toLowerCase()] ?? 0,
+      })));
     } catch (err: any) {
       toast.error('Data Fetching Failure: ' + err.message);
     } finally {
@@ -67,7 +70,11 @@ const ProductList: React.FC = () => {
         serverBalances
       );
       setServerTotalEntries(total);
-      setProducts(enrichProductsWithCachedLoose(serverRows));
+      const stockMap = await getBatchAvailableStockMap(serverRows);
+      setProducts(serverRows.map((p: any) => ({
+        ...p,
+        _calculatedStock: stockMap[String(p.product_name || '').trim().toLowerCase()] ?? 0,
+      })));
     } catch (err: any) {
       toast.error('Data Fetching Failure: ' + err.message);
     } finally {
@@ -119,24 +126,22 @@ const ProductList: React.FC = () => {
 
   const handleOpenBreakdown = async (product: ProductCatalogItem) => {
     setSelectedModalWarehouse('ALL');
-    const enrichedProduct = enrichProductsWithCachedLoose([product])[0];
     if (!serverMode) {
-      setSelectedStockBreakdown(enrichedProduct);
+      setSelectedStockBreakdown(product);
       return;
     }
-    setSelectedStockBreakdown({ ...enrichedProduct, _loading: true });
+    setSelectedStockBreakdown({ ...product, _loading: true });
     try {
-      const productCode = product.item_sr_no || (product.id ? `SKU-${product.id}` : '');
-      const detail = await getDetailedBreakdown(product.product_name, productCode);
+      const detail = await getDetailedBreakdown(product.product_name, product.item_sr_no);
       setSelectedStockBreakdown({
-        ...enrichedProduct,
+        ...product,
         breakdown: detail.breakdown,
         warehouseBreakdowns: detail.warehouseBreakdowns,
         _loading: false,
       });
     } catch (err: any) {
       toast.error('Breakdown load failed: ' + err.message);
-      setSelectedStockBreakdown({ ...enrichedProduct, _loading: false });
+      setSelectedStockBreakdown({ ...product, _loading: false });
     }
   };
 

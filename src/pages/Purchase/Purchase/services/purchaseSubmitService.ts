@@ -118,7 +118,8 @@ export const handleSubmitPurchase = async ({
               const tileTotal = values.tileItems
                 .filter((t: any) => String(t.itemName || '').trim().toLowerCase() === pKey)
                 .reduce((sum: number, t: any) => {
-                  const ppb = Math.max(1, Number(t.piecesPerBox) || 4);
+                  const ppb = Number(t.piecesPerBox || 0);
+      if (ppb <= 1) throw new Error(`Missing pieces_per_box for tile "${t.itemName || ''}".`);
                   const bQty = Number(t.boxQty || 0);
                   const lPcs = Number(t.loosePcs || 0);
                   return sum + (bQty + (lPcs / ppb));
@@ -167,7 +168,8 @@ export const handleSubmitPurchase = async ({
         workflowSettings?.require_inward_challan &&
         (workflowSettings?.inward_challan_locations || []).includes(wh)
       );
-      const ppb = Math.max(1, Number(t.piecesPerBox) || 4);
+      const ppb = Number(t.piecesPerBox || 0);
+      if (ppb <= 1) throw new Error(`Missing pieces_per_box for tile "${t.itemName || ''}".`);
       const bQty = Number(t.boxQty || 0);
       const lPcs = Number(t.loosePcs || 0);
       const totalBoxes = Number((bQty + (lPcs / ppb)).toFixed(3));
@@ -284,7 +286,8 @@ export const handleSubmitPurchase = async ({
     }
 
     const convertedTileItemsForPayload = validTileItems.map((t: any) => {
-      const ppb = Math.max(1, Number(t.piecesPerBox) || 4);
+      const ppb = Number(t.piecesPerBox || 0);
+      if (ppb <= 1) throw new Error(`Missing pieces_per_box for tile "${t.itemName || ''}".`);
       const bQty = Number(t.boxQty || 0);
       const lPcs = Number(t.loosePcs || 0);
       const totalBoxes = Number((bQty + (lPcs / ppb)).toFixed(3));
@@ -583,26 +586,7 @@ export const handleSubmitPurchase = async ({
           workflowSettings?.require_inward_challan &&
           (workflowSettings?.inward_challan_locations || []).includes(wh)
         );
-        if (!isWhRequireInward) {
-          try {
-            const { data: prod } = await supabase
-              .from('products')
-              .select('id, current_stock')
-              .eq('product_name', item.itemName)
-              .maybeSingle();
-
-            if (prod) {
-              const addedQty = Number(item.qty || 0);
-              const newStock = Number(prod.current_stock || 0) + addedQty;
-              await supabase
-                .from('products')
-                .update({ current_stock: newStock })
-                .eq('id', prod.id);
-            }
-          } catch (stkErr) {
-            console.warn('Could not auto-increment product stock:', stkErr);
-          }
-        }
+        // stock_balances is updated automatically by trg_supplier_purchases_balance / trg_grn_items_balance
       }
 
       // Auto-sync financial vouchers (PAV & VPV) on insert

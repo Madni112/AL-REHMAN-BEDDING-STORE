@@ -148,6 +148,7 @@ const DeliveryChallanHistory: React.FC = () => {
         onPrint={(rec) => {
           printDeliveryChallanSlip(rec, productsMaster, activeTab === 'PURCHASE_RETURNS');
         }}
+        onRefresh={() => fetchChallans()}
         onClose={() => hideModal()}
       />,
       activeTab === 'PURCHASE_RETURNS' ? 'Processed Purchase Return Outwards' : 'Processed Delivery Challans & Gate Passes',

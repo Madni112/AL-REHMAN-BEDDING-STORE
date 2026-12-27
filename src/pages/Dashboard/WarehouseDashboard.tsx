@@ -1,8 +1,9 @@
 import React, { useEffect, useState, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { supabase, fetchAllPages } from '../../Context/supabaseClient';
+import { fetchStockDataset } from '../../utils/stockCalculator';
 import { useAuth } from '../../Context/Auth';
-import Spinner from '../../ui/Spinner';
+import Loader from '../../common/Loader';
 import GlassCard from '../../ui/GlassCard';
 import StatCard from '../../ui/StatCard';
 import ActionCard from '../../ui/ActionCard';
@@ -146,13 +147,10 @@ const WarehouseDashboard: React.FC<WarehouseDashboardProps> = ({ initialLocation
       if (dcErr) throw dcErr;
       setChallans(dcData || []);
 
-      // 2. Fetch Stock Balances
-      const { data: stockData, error: stockErr } = await fetchAllPages(
-        supabase.from('stock_balances').select('*')
-      );
-
-      if (!stockErr && stockData) {
-        setStockBalances(stockData || []);
+      // 2. Fetch Stock Balances via stockCalculator
+      const stockDataset = await fetchStockDataset();
+      if (stockDataset?.balances) {
+        setStockBalances(stockDataset.balances);
       }
 
       // 3. Fetch Stock Transfers
@@ -285,11 +283,7 @@ const WarehouseDashboard: React.FC<WarehouseDashboardProps> = ({ initialLocation
   }, [locationStock, challans, transfers, activeLocation]);
 
   if (loading) {
-    return (
-      <div className="flex h-96 items-center justify-center">
-        <Spinner />
-      </div>
-    );
+    return <Loader />;
   }
 
   const isA39 = activeLocation === 'A-39';

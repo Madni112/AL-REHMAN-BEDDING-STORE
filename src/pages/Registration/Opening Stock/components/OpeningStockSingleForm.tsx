@@ -116,13 +116,13 @@ export const OpeningStockSingleForm: React.FC<OpeningStockSingleFormProps> = ({
             const exp = values.expiryDate === '' ? null : values.expiryDate;
             const finalValues = {
                 stock_no: values.stockNo,
-                stockno: values.stockNo,
+                stockNo: values.stockNo,
                 item_code: values.skuCode,
-                skucode: values.skuCode,
+                skuCode: values.skuCode,
                 product_name: values.itemName,
-                itemname: values.itemName,
+                itemName: values.itemName,
                 batch_number: values.batchNumber,
-                batchnumber: values.batchNumber,
+                batchNumber: values.batchNumber,
                 location: values.location,
                 qty: quantity,
                 quantity: quantity,
@@ -131,9 +131,9 @@ export const OpeningStockSingleForm: React.FC<OpeningStockSingleFormProps> = ({
                 amount: totalValuation,
                 total_amount: totalValuation,
                 opening_date: values.openingDate,
-                openingdate: values.openingDate,
+                openingDate: values.openingDate,
                 expiry_date: exp,
-                expirydate: exp
+                expiryDate: exp
             };
 
             const oldQty = Number(editData.qty || editData.quantity) || 0;
@@ -145,21 +145,6 @@ export const OpeningStockSingleForm: React.FC<OpeningStockSingleFormProps> = ({
                 .eq('id', editData.id);
 
             if (stockError) throw stockError;
-
-            if (qtyDifference !== 0) {
-                const { data: currentProduct } = await supabase
-                    .from('products')
-                    .select('current_stock')
-                    .ilike('product_name', values.itemName)
-                    .maybeSingle();
-
-                if (currentProduct) {
-                    await supabase
-                        .from('products')
-                        .update({ current_stock: (Number(currentProduct.current_stock) || 0) + qtyDifference })
-                        .eq('product_name', values.itemName);
-                }
-            }
 
             toast.success('Opening stock updated successfully!');
             navigate('/Inventory/OpeningStock/List');
@@ -483,10 +468,10 @@ export const OpeningStockSingleForm: React.FC<OpeningStockSingleFormProps> = ({
                                                     {values.itemName && (
                                                         <div className="text-[10px] text-slate-400 dark:text-slate-500 pt-1 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between px-1">
                                                             <span className="font-bold text-teal-700 dark:text-teal-400">
-                                                                📦 1 {uomDisplay} = {packingPcs} {looseShort}
+                                                                1 {uomDisplay} = {packingPcs} {looseShort}
                                                             </span>
                                                             <span className="font-bold text-slate-700 dark:text-slate-300 font-mono">
-                                                                Stock: {singleStockInfo.totalStock} {mainShort} Total
+                                                                Stock: {singleStockInfo.boxes} {mainShort}{singleStockInfo.loose > 0 ? ` + ${singleStockInfo.loose} ${looseShort}` : ''}
                                                             </span>
                                                         </div>
                                                     )}

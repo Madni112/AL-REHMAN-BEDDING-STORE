@@ -28,7 +28,7 @@ const OpeningStockList = () => {
     try {
       let prodPromise = fetchAllPages(supabase.from('products').select('id, product_name, item_sr_no, pieces_per_box, pcs_per_box, pieces_per_packing, product_description, category, uom, allow_loose_sales, loose_uom, loose_conversion_ratio'));
       const [stocksRes, prodRes] = await Promise.all([
-        supabase.from('opening_stocks').select('*').order('created_at', { ascending: false }),
+        fetchAllPages(supabase.from('opening_stocks').select('*').order('created_at', { ascending: false })),
         prodPromise.catch(() => fetchAllPages(supabase.from('products').select('id, product_name, item_sr_no, pieces_per_box, pcs_per_box, pieces_per_packing, product_description, category, uom')))
       ]);
 
@@ -144,22 +144,6 @@ const OpeningStockList = () => {
     setCurrentPage(1);
   }, [entriesPerPage]);
 
-  const subtractProductStock = async (nameKey: string, qty: number) => {
-    if (!nameKey || qty <= 0) return;
-    const { data: prod } = await supabase
-      .from('products')
-      .select('id, current_stock')
-      .ilike('product_name', nameKey)
-      .maybeSingle();
-
-    if (prod) {
-      await supabase
-        .from('products')
-        .update({ current_stock: Math.max(0, (Number(prod.current_stock) || 0) - qty) })
-        .eq('id', prod.id);
-    }
-  };
-
   const handleDeleteBatch = async (group: any[]) => {
     const stockNoLabel = String(group[0]?.stockNo || group[0]?.stock_no || 'N/A');
     const itemCount = group.length;
@@ -194,20 +178,16 @@ const OpeningStockList = () => {
       return;
     }
 
+    const loadingToast = toast.loading(`Deleting batch ${stockNoLabel} (${itemCount} items)...`);
     try {
-      // Reverse products.current_stock (aggregated per product)
-      const qtyMap: Record<string, number> = {};
-      group.forEach((r: any) => {
-        const key = String(r.itemName || r.product_name || '').trim().toLowerCase();
-        if (key) qtyMap[key] = (qtyMap[key] || 0) + (Number(r.qty ?? r.quantity) || 0);
-      });
-      for (const [nameKey, qty] of Object.entries(qtyMap)) {
-        await subtractProductStock(nameKey, qty);
-      }
-
       const ids = group.map((r: any) => r.id).filter(Boolean);
-      const { error } = await supabase.from('opening_stocks').delete().in('id', ids);
-      if (error) throw error;
+      const deleteChunkSize = 100;
+      for (let i = 0; i < ids.length; i += deleteChunkSize) {
+        const idChunk = ids.slice(i, i + deleteChunkSize);
+        const { error } = await supabase.from('opening_stocks').delete().in('id', idChunk);
+        if (error) throw error;
+      }
+      toast.dismiss(loadingToast);
 
       // Record deletion in audit_logs
       try {

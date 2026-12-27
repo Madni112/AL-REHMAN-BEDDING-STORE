@@ -14,7 +14,6 @@ export interface WarehouseBreakdown {
   opening: number;
   purchased: number;
   manufactured: number;
-  manufacturedOut?: number;
   sold: number;
   salesReturned: number;
   purchaseReturned: number;
@@ -74,7 +73,7 @@ function balancesMatch(name: string, wh: string) {
 
 function zeroBreakdown(available: number): WarehouseBreakdown {
   return {
-    opening: 0, purchased: 0, manufactured: 0, manufacturedOut: 0, sold: 0, salesReturned: 0, purchaseReturned: 0,
+    opening: 0, purchased: 0, manufactured: 0, sold: 0, salesReturned: 0, purchaseReturned: 0,
     rejected: 0, transferredIn: 0, transferredOut: 0, hold: 0, purchaseHold: 0,
     available, onHand: available,
   };
@@ -95,7 +94,6 @@ async function fetchAllStockData() {
     { data: pReturns },
     { data: stockTransfers },
     { data: deliveryChallans },
-    { data: productionOrders },
   ] = await Promise.all([
     fetchAllPages(supabase.from('opening_stocks').select('product_name, itemname, quantity, qty, location, item_code, skucode')),
     fetchAllPages(supabase.from('supplier_purchases').select('id, purchase_no, items, payment_term, metadata, target_warehouse')),
@@ -106,7 +104,6 @@ async function fetchAllStockData() {
     fetchAllPages(supabase.from('purchase_returns').select('items, status')),
     fetchAllPages(supabase.from('stock_transfers').select('items, from_location, to_location, status')),
     fetchAllPages(supabase.from('delivery_challans').select('items, status, dispatch_warehouse')),
-    fetchAllPages(supabase.from('production_orders').select('finished_product_name, finished_product_code, destination_warehouse, source_warehouse, completed_quantity, target_quantity, materials, status').eq('status', 'Completed')),
   ]);
 
   const itemsByGrn: Record<string, any[]> = {};
@@ -120,58 +117,33 @@ async function fetchAllStockData() {
     grn_items: itemsByGrn[String(g.id)] || []
   }));
 
-  return { openStocks, purchases, grnReceipts, sales, sReturns, pReturns, stockTransfers, deliveryChallans, productionOrders };
+  return { openStocks, purchases, grnReceipts, sales, sReturns, pReturns, stockTransfers, deliveryChallans };
 }
 
 function buildBreakdown(
   name: string,
-  { openStocks, purchases, grnReceipts, sales, sReturns, pReturns, stockTransfers, deliveryChallans, productionOrders }: any,
+  { openStocks, purchases, grnReceipts, sales, sReturns, pReturns, stockTransfers, deliveryChallans }: any,
   code?: string
 ): { totalAvailable: number; byWarehouse: Record<string, WarehouseBreakdown> } {
   const whBreakdowns: Record<string, any> = {};
   const getWh = (whName: string) => {
     const key = String(whName || 'Global / Unassigned').trim();
     if (!whBreakdowns[key]) {
-      whBreakdowns[key] = { opening: 0, purchased: 0, manufactured: 0, manufacturedOut: 0, sold: 0, salesReturned: 0, purchaseReturned: 0, rejected: 0, transferredIn: 0, transferredOut: 0, hold: 0, purchaseHold: 0 };
+      whBreakdowns[key] = { opening: 0, purchased: 0, manufactured: 0, sold: 0, salesReturned: 0, purchaseReturned: 0, rejected: 0, transferredIn: 0, transferredOut: 0, hold: 0, purchaseHold: 0 };
     }
     return whBreakdowns[key];
   };
 
   const pCode = String(code || '').trim().toLowerCase();
-  const aliasNames = new Set<string>();
-  if (name) aliasNames.add(name);
-
-  // Collect historical product names that share the same product code (handles renamed products in code-less tables like grn_items)
-  if (pCode) {
-    const collectAlias = (item: any) => {
-      const itemCode = String(item.item_code || item.item_sr_no || item.skuCode || item.sku || item.code || '').trim().toLowerCase();
-      const iName = String(item.product_name || item.itemName || item.item_name || item.item_details || item.pDescription || '').trim().toLowerCase();
-      if (itemCode && itemCode === pCode && iName) {
-        aliasNames.add(iName);
-      }
-    };
-    (purchases || []).forEach((p: any) => {
-      const items = Array.isArray(p.items) ? p.items : JSON.parse(p.items || '[]');
-      items.forEach(collectAlias);
-    });
-    (sales || []).forEach((s: any) => {
-      const items = Array.isArray(s.items) ? s.items : JSON.parse(s.items || '[]');
-      items.forEach(collectAlias);
-    });
-    (openStocks || []).forEach((os: any) => {
-      const osCode = String(os.item_code || os.item_sr_no || os.skucode || os.sku || os.code || '').trim().toLowerCase();
-      const osName = String(os.product_name || os.itemname || os.itemName || '').trim().toLowerCase();
-      if (osCode && osCode === pCode && osName) aliasNames.add(osName);
-    });
-  }
 
   const isMatch = (item: any) => {
     const itemCode = String(item.item_code || item.item_sr_no || item.skuCode || item.sku || item.code || '').trim().toLowerCase();
     const iName = String(item.product_name || item.itemName || item.item_name || item.item_details || item.pDescription || '').trim().toLowerCase();
     if (pCode && itemCode && pCode === itemCode) {
+      if (name && iName) return iName === name;
       return true;
     }
-    if (iName && aliasNames.has(iName)) {
+    if (name && iName && iName === name) {
       return true;
     }
     return false;
@@ -362,59 +334,31 @@ function buildBreakdown(
     });
   });
 
-  let totalManufactured = 0;
-  let totalManufacturedOut = 0;
-  (productionOrders || []).forEach((po: any) => {
-    if (String(po.status || '').trim() !== 'Completed') return;
-    const fgName = String(po.finished_product_name || '').trim().toLowerCase();
-    const fgCode = String(po.finished_product_code || '').trim().toLowerCase();
-    if ((fgName && aliasNames.has(fgName)) || (pCode && fgCode && fgCode === pCode)) {
-      const q = Number(po.completed_quantity || po.target_quantity || 0);
-      if (q > 0) {
-        totalManufactured += q;
-        getWh(po.destination_warehouse || 'Global / Unassigned').manufactured += q;
-      }
-    }
-
-    const mats = Array.isArray(po.materials) ? po.materials : [];
-    mats.forEach((m: any) => {
-      const mName = String(m.item_name || m.product_name || '').trim().toLowerCase();
-      const mCode = String(m.item_code || '').trim().toLowerCase();
-      if ((mName && aliasNames.has(mName)) || (pCode && mCode && mCode === pCode)) {
-        const q = Number(m.consumed_qty || m.required_qty || 0);
-        if (q > 0) {
-          totalManufacturedOut += q;
-          getWh(m.source_warehouse || po.source_warehouse || 'Global / Unassigned').manufacturedOut += q;
-        }
-      }
-    });
-  });
-
-  const rawTotalAvail = (totalOpening + totalPurchased + totalManufactured + totalSalesReturned) - totalSold - totalPurchaseReturned - totalRejected - totalManufacturedOut;
-  const totalAvailable = Math.abs(rawTotalAvail) < 1e-10 ? 0 : Number(rawTotalAvail.toFixed(10));
+  const totalManufactured = 0;
+  const rawTotalAvail = (totalOpening + totalPurchased + totalManufactured + totalSalesReturned) - totalSold - totalPurchaseReturned - totalRejected;
+  const totalAvailable = Math.abs(rawTotalAvail) < 0.0001 ? 0 : Number(rawTotalAvail.toFixed(4));
 
   const byWarehouse: Record<string, WarehouseBreakdown> = {};
   Object.keys(whBreakdowns).forEach((key) => {
     const w = whBreakdowns[key];
     const tIn = w.transferredIn || 0;
     const tOut = w.transferredOut || 0;
-    const rawAvail = (w.opening + w.purchased + (w.manufactured || 0) + w.salesReturned + tIn) - w.sold - w.purchaseReturned - (w.rejected || 0) - tOut - (w.manufacturedOut || 0);
-    const avail = Math.abs(rawAvail) < 1e-10 ? 0 : Number(rawAvail.toFixed(10));
+    const rawAvail = (w.opening + w.purchased + (w.manufactured || 0) + w.salesReturned + tIn) - w.sold - w.purchaseReturned - (w.rejected || 0) - tOut;
+    const avail = Math.abs(rawAvail) < 0.0001 ? 0 : Number(rawAvail.toFixed(4));
     byWarehouse[key] = {
-      opening: Number((w.opening || 0).toFixed(10)),
-      purchased: Number((w.purchased || 0).toFixed(10)),
-      manufactured: Number((w.manufactured || 0).toFixed(10)),
-      manufacturedOut: Number((w.manufacturedOut || 0).toFixed(10)),
-      sold: Number((w.sold || 0).toFixed(10)),
-      salesReturned: Number((w.salesReturned || 0).toFixed(10)),
-      purchaseReturned: Number((w.purchaseReturned || 0).toFixed(10)),
-      rejected: Number((w.rejected || 0).toFixed(10)),
-      transferredIn: Number(tIn.toFixed(10)),
-      transferredOut: Number(tOut.toFixed(10)),
-      hold: Number((w.hold || 0).toFixed(10)),
-      purchaseHold: Number((w.purchaseHold || 0).toFixed(10)),
+      opening: Number((w.opening || 0).toFixed(4)),
+      purchased: Number((w.purchased || 0).toFixed(4)),
+      manufactured: Number((w.manufactured || 0).toFixed(4)),
+      sold: Number((w.sold || 0).toFixed(4)),
+      salesReturned: Number((w.salesReturned || 0).toFixed(4)),
+      purchaseReturned: Number((w.purchaseReturned || 0).toFixed(4)),
+      rejected: Number((w.rejected || 0).toFixed(4)),
+      transferredIn: Number(tIn.toFixed(4)),
+      transferredOut: Number(tOut.toFixed(4)),
+      hold: Number((w.hold || 0).toFixed(4)),
+      purchaseHold: Number((w.purchaseHold || 0).toFixed(4)),
       available: avail,
-      onHand: Math.abs(avail + (w.hold || 0)) < 1e-10 ? 0 : Number((avail + (w.hold || 0)).toFixed(10)),
+      onHand: Math.abs(avail + (w.hold || 0)) < 0.0001 ? 0 : Number((avail + (w.hold || 0)).toFixed(4)),
     };
   });
 
@@ -431,14 +375,13 @@ export async function getDetailedBreakdown(productName: string, productCode?: st
   const res = buildBreakdown(productName.trim().toLowerCase(), data, productCode);
 
   const agg = {
-    opening: 0, purchased: 0, manufactured: 0, manufacturedOut: 0, sold: 0, salesReturned: 0, purchaseReturned: 0,
+    opening: 0, purchased: 0, manufactured: 0, sold: 0, salesReturned: 0, purchaseReturned: 0,
     hold: 0, purchaseHold: 0, rejected: 0, transferredIn: 0, transferredOut: 0,
   };
   Object.values(res.byWarehouse).forEach((w: any) => {
     agg.opening += w.opening || 0;
     agg.purchased += w.purchased || 0;
     agg.manufactured += w.manufactured || 0;
-    agg.manufacturedOut += w.manufacturedOut || 0;
     agg.sold += w.sold || 0;
     agg.salesReturned += w.salesReturned || 0;
     agg.purchaseReturned += w.purchaseReturned || 0;
@@ -500,7 +443,7 @@ export function getWarehouseAvailableStock(productName: string, warehouseName: s
   if (isBalancesDataset(dataset)) {
     const row = (dataset.balances || []).find(balancesMatch(productName, warehouseName));
     const q = Number(row ? row.quantity : 0) || 0;
-    return Math.abs(q) < 1e-10 ? 0 : Number(q.toFixed(10));
+    return Math.abs(q) < 0.0001 ? 0 : Number(q.toFixed(4));
   }
 
   try {
@@ -509,33 +452,7 @@ export function getWarehouseAvailableStock(productName: string, warehouseName: s
       (k) => k.toLowerCase() === warehouseName.trim().toLowerCase()
     );
     const val = matchKey ? result.byWarehouse[matchKey].available : 0;
-    return Math.abs(val) < 1e-10 ? 0 : Number(val.toFixed(10));
-  } catch {
-    return 0;
-  }
-}
-
-/**
- * Synchronous total available stock across all warehouses using an already-fetched dataset.
- */
-export function getTotalAvailableStockSync(productName: string, dataset?: StockDataset | any, itemCode?: string): number {
-  if (!productName || !dataset) return 0;
-
-  if (isBalancesDataset(dataset)) {
-    const n = String(productName || '').trim().toLowerCase();
-    let total = 0;
-    (dataset.balances || []).forEach((r: any) => {
-      if (String(r.product_name || '').trim().toLowerCase() === n) {
-        total += Number(r.quantity) || 0;
-      }
-    });
-    return Math.abs(total) < 1e-10 ? 0 : Number(total.toFixed(10));
-  }
-
-  try {
-    const result = buildBreakdown(productName.trim().toLowerCase(), dataset, itemCode);
-    const val = result.totalAvailable;
-    return Math.abs(val) < 1e-10 ? 0 : Number(val.toFixed(10));
+    return Math.abs(val) < 0.0001 ? 0 : Number(val.toFixed(4));
   } catch {
     return 0;
   }
@@ -615,6 +532,64 @@ export async function getTotalAvailableStock(productName: string, dataset?: Stoc
   }
 
   return buildBreakdown(productName.trim().toLowerCase(), data, itemCode).totalAvailable;
+}
+
+const _batchFallbackCache = new WeakMap<object, Record<string, number>>();
+
+/**
+ * Batched stock lookup for lists: uses stock_balances first, and for any products
+ * missing a stock_balances row, computes buildBreakdown() in one cached batch.
+ */
+export async function getBatchAvailableStockMap(
+  products: any[],
+  dataset?: StockDataset | any
+): Promise<Record<string, number>> {
+  const data = dataset || await fetchStockDataset();
+  const result: Record<string, number> = {};
+
+  if (!isBalancesDataset(data)) {
+    for (const p of products || []) {
+      const key = String(p.product_name || '').trim().toLowerCase();
+      if (key) result[key] = buildBreakdown(key, data, p.item_sr_no).totalAvailable;
+    }
+    return result;
+  }
+
+  const balancesMap: Record<string, number> = {};
+  (data.balances || []).forEach((r: any) => {
+    const key = String(r.product_name || '').trim().toLowerCase();
+    if (key) balancesMap[key] = (balancesMap[key] || 0) + (Number(r.quantity) || 0);
+  });
+
+  const missing: any[] = [];
+  for (const p of products || []) {
+    const key = String(p.product_name || '').trim().toLowerCase();
+    if (!key) continue;
+    if (balancesMap[key] !== undefined) {
+      result[key] = balancesMap[key];
+    } else {
+      missing.push(p);
+    }
+  }
+
+  if (missing.length > 0) {
+    let cached = _batchFallbackCache.get(data);
+    if (!cached) {
+      cached = {};
+      const txData = await fetchStockDataset(true);
+      for (const p of missing) {
+        const key = String(p.product_name || '').trim().toLowerCase();
+        cached[key] = buildBreakdown(key, txData, p.item_sr_no).totalAvailable;
+      }
+      _batchFallbackCache.set(data, cached);
+    }
+    for (const p of missing) {
+      const key = String(p.product_name || '').trim().toLowerCase();
+      result[key] = cached[key] ?? 0;
+    }
+  }
+
+  return result;
 }
 
 /**
@@ -779,3 +754,25 @@ export async function getNegativeStockProducts(): Promise<{
   }
 }
 
+export function getTotalAvailableStockSync(productName: string, dataset?: any, itemCode?: string): number {
+  if (!productName || !dataset) return 0;
+
+  if (dataset && Array.isArray(dataset.balances)) {
+    const n = String(productName || '').trim().toLowerCase();
+    let total = 0;
+    (dataset.balances || []).forEach((r: any) => {
+      if (String(r.product_name || '').trim().toLowerCase() === n) {
+        total += Number(r.quantity) || 0;
+      }
+    });
+    return Math.abs(total) < 1e-10 ? 0 : Number(total.toFixed(10));
+  }
+
+  try {
+    const result = buildBreakdown(productName.trim().toLowerCase(), dataset, itemCode);
+    const val = result.totalAvailable;
+    return Math.abs(val) < 1e-10 ? 0 : Number(val.toFixed(10));
+  } catch {
+    return 0;
+  }
+}

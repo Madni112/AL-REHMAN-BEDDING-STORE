@@ -3,7 +3,6 @@ import { useNavigate } from 'react-router-dom';
 import { MdWarning } from 'react-icons/md';
 import TableActions from '../../../../../ui/TableActions';
 import { ProductCatalogItem } from '../types/productListTypes';
-import { decomposeStockIntoChain, LooseChainBadge } from '../../../../../utils/looseUomHelpers';
 
 interface ProductTableRowProps {
   product: ProductCatalogItem;
@@ -22,14 +21,37 @@ export const ProductTableRow: React.FC<ProductTableRowProps> = ({
 }) => {
   const navigate = useNavigate();
 
-  const currentStock = Number(product.current_stock || 0);
+  const currentStock = Number(
+    (product as any)._calculatedStock !== undefined ? (product as any)._calculatedStock : 0
+  );
   const minAlert = Number(product.min_stock_alert ?? product.min_stock ?? 0);
   const isZeroStock = currentStock <= 0;
   const isLowStock = minAlert > 0 && currentStock <= minAlert && !isZeroStock;
 
-  const decomposedStock = decomposeStockIntoChain(currentStock, product.uom || 'PCS', product);
-  const basePart = decomposedStock.parts[0];
-  const subParts = decomposedStock.parts.slice(1);
+  const isBoxItem =
+    String(product.uom || '').toLowerCase().includes('box') ||
+    String(product.category || '').toLowerCase().includes('tile') ||
+    String(product.scenario_name || '').toLowerCase().includes('tile');
+
+  const rawPcs = Number(
+    product.loose_conversion_ratio ||
+      product.pieces_per_box ||
+      product.pcs_per_box ||
+      product.pieces_per_packing ||
+      0
+  );
+  const pcsPerBox = rawPcs > 1 ? rawPcs : isBoxItem ? 4 : 1;
+  const hasLooseConversion = isBoxItem && pcsPerBox > 1;
+
+  const isNegative = currentStock < 0;
+  const absStock = Math.abs(currentStock);
+  let tileBoxes = 0;
+  let tileLoosePcs = 0;
+  if (hasLooseConversion) {
+    const totalPieces = Math.round(absStock * pcsPerBox);
+    tileBoxes = Math.floor(totalPieces / pcsPerBox);
+    tileLoosePcs = totalPieces % pcsPerBox;
+  }
 
   let badgeClass =
     'bg-green-500/15 text-green-600 dark:bg-green-950/40 dark:text-green-400 border border-green-500/30';
@@ -48,13 +70,10 @@ export const ProductTableRow: React.FC<ProductTableRowProps> = ({
         {product.item_sr_no || '-'}
       </td>
       <td
-        className="py-3.5 px-4 font-bold text-slate-900 dark:text-white transition-colors cursor-pointer"
+        className="py-3.5 px-4 font-bold text-slate-900 dark:text-white hover:text-primary dark:hover:text-primary transition-colors cursor-pointer hover:underline"
         onClick={() => onOpenQuickView(product)}
       >
-        <div className="flex flex-col items-start gap-1">
-          <span className="hover:text-primary dark:hover:text-primary hover:underline">{product.product_name}</span>
-          <LooseChainBadge product={product} />
-        </div>
+        {product.product_name}
       </td>
       <td className="py-3.5 px-4 text-slate-600 dark:text-slate-400 font-medium">{product.category || '-'}</td>
       <td className="py-3.5 px-4 text-slate-600 dark:text-slate-400">{product.sub_category || '-'}</td>
@@ -74,18 +93,28 @@ export const ProductTableRow: React.FC<ProductTableRowProps> = ({
         <div className="inline-flex flex-col items-center">
           <span
             className={`font-black text-xs px-2.5 py-1 ${
-              decomposedStock.hasLoose && subParts.length > 0 ? 'rounded-xl' : 'rounded-full'
+              hasLooseConversion && tileLoosePcs > 0 ? 'rounded-xl' : 'rounded-full'
             } inline-flex items-center gap-1 ${badgeClass}`}
           >
-            {decomposedStock.hasLoose ? (
+            {hasLooseConversion ? (
               <span className="flex flex-col items-center leading-tight">
-                <span>
-                  {basePart ? `${basePart.qty.toLocaleString()} ${basePart.uom}` : `0 ${product.uom || 'PCS'}`}
-                </span>
-                {subParts.length > 0 && (
-                  <span className="text-[10px] font-semibold text-slate-500 dark:text-slate-400">
-                    {subParts.map(sp => `+${sp.qty.toLocaleString()} ${sp.uom}`).join(' ')}
+                {tileBoxes === 0 && tileLoosePcs > 0 ? (
+                  <span>
+                    {isNegative ? '-' : ''}
+                    {tileLoosePcs} pcs
                   </span>
+                ) : (
+                  <>
+                    <span>
+                      {isNegative ? '-' : ''}
+                      {tileBoxes.toLocaleString()} {tileBoxes === 1 ? 'Box' : 'Boxes'}
+                    </span>
+                    {tileLoosePcs > 0 && (
+                      <span className="text-[10px] font-semibold text-slate-500 dark:text-slate-400">
+                        {isNegative ? '-' : '+'} {tileLoosePcs} pcs
+                      </span>
+                    )}
+                  </>
                 )}
               </span>
             ) : (
@@ -97,8 +126,7 @@ export const ProductTableRow: React.FC<ProductTableRowProps> = ({
           </span>
           <button
             onClick={() => onOpenBreakdown(product)}
-            style={{ color: 'var(--color-primary, #0D1540)' }}
-            className="text-[9px] font-sans font-semibold hover:underline cursor-pointer block mx-auto mt-0.5"
+            className="text-[9px] font-sans text-green-600 dark:text-green-400 hover:underline cursor-pointer block mx-auto mt-0.5"
           >
             View Breakdown
           </button>

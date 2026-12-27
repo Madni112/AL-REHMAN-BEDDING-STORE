@@ -77,7 +77,6 @@ const AddPurchaseReturn: React.FC = () => {
     if (!p) return 0;
     const name = (p.product_name || p.itemName || '').trim().toLowerCase();
     if (name && totalStockMap[name] !== undefined) return totalStockMap[name];
-    if (p.current_stock !== undefined && p.current_stock !== null) return Number(p.current_stock || 0);
     const matched = productList.find(pr =>
       (name && pr.product_name && pr.product_name.toLowerCase() === name) ||
       (p.item_sr_no && (pr.item_sr_no === p.item_sr_no || pr.sku === p.item_sr_no))
@@ -85,7 +84,6 @@ const AddPurchaseReturn: React.FC = () => {
     if (matched) {
       const mName = (matched.product_name || '').trim().toLowerCase();
       if (totalStockMap[mName] !== undefined) return totalStockMap[mName];
-      return Number(matched.current_stock || 0);
     }
     return 0;
   };
@@ -116,7 +114,7 @@ const AddPurchaseReturn: React.FC = () => {
           uom: item.uom || matchingProd?.uom || 'Nos',
           totalBoughtQty: Number(item.qty || item.quantity || 0),
           lastPoNo: selectedPoNo,
-          current_stock: matchingProd?.current_stock || 0
+          current_stock: totalStockMap[String(matchingProd?.product_name || it.product_name || '').toLowerCase().trim()] ?? 0
         };
       });
     }
@@ -140,7 +138,7 @@ const AddPurchaseReturn: React.FC = () => {
             uom: item.uom || matchingProd?.uom || 'Nos',
             totalBoughtQty: qty,
             lastPoNo: pur.purchase_no,
-            current_stock: matchingProd?.current_stock || 0
+            current_stock: totalStockMap[String(matchingProd?.product_name || it.product_name || '').toLowerCase().trim()] ?? 0
           };
         } else {
           prodMap[key].totalBoughtQty += qty;
@@ -342,7 +340,7 @@ const AddPurchaseReturn: React.FC = () => {
                 );
                 if (!poItem) return 0;
                 const matchedP = productList.find(p => (p.product_name || '').toLowerCase() === pLower);
-                const rawPcs = Number(matchedP?.pieces_per_box ?? matchedP?.pcs_per_box ?? 4) || 4;
+                const rawPcs = Number(matchedP?.pieces_per_box ?? matchedP?.pcs_per_box ?? 0);
                 const isTile = Boolean(matchedP && (String(matchedP.category || '').toLowerCase().includes('tile') || String(matchedP.scenario_name || '').toLowerCase().includes('tile')));
                 const pcsPerBox = isTile ? rawPcs : 1;
 
@@ -376,7 +374,7 @@ const AddPurchaseReturn: React.FC = () => {
               if (!boughtProd) return 0;
 
               const matchedP = productList.find(p => (p.product_name || '').toLowerCase() === pLower);
-              const rawPcs = Number(matchedP?.pieces_per_box ?? matchedP?.pcs_per_box ?? 4) || 4;
+              const rawPcs = Number(matchedP?.pieces_per_box ?? matchedP?.pcs_per_box ?? 0);
               const isTile = Boolean(matchedP && (String(matchedP.category || '').toLowerCase().includes('tile') || String(matchedP.scenario_name || '').toLowerCase().includes('tile')));
               const pcsPerBox = isTile ? rawPcs : 1;
 
@@ -418,7 +416,7 @@ const AddPurchaseReturn: React.FC = () => {
                 const maxRet = getMaxReturnable(t.itemName, t.skuCode);
                 if (maxRet !== null) {
                   const matchedTileProd = productList.find(p => (p.product_name || '').toLowerCase() === (t.itemName || '').toLowerCase());
-                  const rawPcs = Number(matchedTileProd?.pieces_per_box ?? matchedTileProd?.pcs_per_box ?? 4) || 4;
+                  const rawPcs = Number(matchedTileProd?.pieces_per_box ?? matchedTileProd?.pcs_per_box ?? 0);
                   const pcsPerBox = rawPcs > 0 ? rawPcs : 4;
                   const enteredBoxes = Number(t.boxQty || 0) + (Number(t.loosePcs || 0) / pcsPerBox);
                   if (enteredBoxes > maxRet + 0.0001) exceededBillItems.push(t.itemName);

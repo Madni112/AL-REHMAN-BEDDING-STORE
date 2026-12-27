@@ -13,6 +13,7 @@ interface DeliveryChallanProcessedHistoryProps {
   productsMaster?: any[];
   onPrint?: (record: any) => void;
   onClose?: () => void;
+  onRefresh?: () => void;
 }
 
 const resolvePcsPerBox = (prod: any, sampleQty?: number): number => {
@@ -44,10 +45,68 @@ const DeliveryChallanProcessedHistory: React.FC<DeliveryChallanProcessedHistoryP
   isPurchaseReturn = false,
   onPrint,
   onClose,
+  onRefresh,
 }) => {
   const navigate = useNavigate();
-  const { tenantId } = useAuth();
+  const { tenantId, role, userEmail, userName } = useAuth();
+  const r = String(role || '').toLowerCase();
+  const isSuperAdmin = r === 'super admin' || r === 'super_admin' || r === 'superadmin';
   const [records, setRecords] = useState<any[]>([]);
+  const [holdTargetRecord, setHoldTargetRecord] = useState<any | null>(null);
+  const [holdReason, setHoldReason] = useState<string>('');
+  const [settingHold, setSettingHold] = useState<boolean>(false);
+
+  const handleSetBackToHold = async () => {
+    if (!isSuperAdmin) {
+      toast.error('Unauthorized: Only Super Admin can set a challan back to Hold.');
+      return;
+    }
+    if (!holdTargetRecord) return;
+    if (!holdReason.trim()) {
+      toast.error('Please enter a reason before setting back to Hold.');
+      return;
+    }
+    setSettingHold(true);
+    try {
+      const origItems = Array.isArray(holdTargetRecord.items)
+        ? holdTargetRecord.items
+        : JSON.parse(holdTargetRecord.items || '[]');
+      const oldDispatched = origItems.map((it: any) => ({
+        name: it.itemName || it.product_name || it.skuCode || '',
+        dispatchedQty: Number(it.dispatchedQty || 0),
+      }));
+      const updatedItems = origItems.map((it: any) => ({
+        ...it,
+        dispatchedQty: 0,
+        holdQty: Number(it.orderQty ?? it.qty ?? it.quantity ?? 0),
+      }));
+      const auditLine = `[Set back to Hold] ${new Date().toISOString()} by ${userEmail || userName || 'Super Admin'} | Old Status: ${holdTargetRecord.status} | Old DispatchedQtys: ${JSON.stringify(oldDispatched)} | Reason: ${holdReason.trim()}`;
+      const updatedRemarks = holdTargetRecord.remarks
+        ? `${holdTargetRecord.remarks}\n${auditLine}`
+        : auditLine;
+
+      const { error } = await supabase
+        .from('delivery_challans')
+        .update({
+          status: 'Pending Approval',
+          items: updatedItems,
+          remarks: updatedRemarks,
+        })
+        .eq('id', holdTargetRecord.id);
+
+      if (error) throw error;
+
+      toast.success(`Challan ${holdTargetRecord.challan_no || ''} set back to Hold.`);
+      setHoldTargetRecord(null);
+      setHoldReason('');
+      setRecords((prev) => prev.filter((r) => r.id !== holdTargetRecord.id));
+      onRefresh?.();
+    } catch (err: any) {
+      toast.error('Failed to set challan back to Hold: ' + (err?.message || 'Unknown error'));
+    } finally {
+      setSettingHold(false);
+    }
+  };
   const [productsMaster, setProductsMaster] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
@@ -846,6 +905,19 @@ const DeliveryChallanProcessedHistory: React.FC<DeliveryChallanProcessedHistoryP
                               >
                                 <FiPrinter size={15} />
                               </button>
+                              {isSuperAdmin && ['Dispatched', 'Partially Dispatched', 'Fully Dispatched'].includes(rec.status) && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setHoldTargetRecord(rec);
+                                    setHoldReason('');
+                                  }}
+                                  className="bg-amber-50 text-amber-600 hover:bg-amber-100 dark:bg-amber-900/30 dark:hover:bg-amber-900/50 dark:text-amber-400 p-1.5 rounded transition shadow-xs cursor-pointer"
+                                  title="Set back to Hold"
+                                >
+                                  <FiEdit2 size={15} />
+                                </button>
+                              )}
                             </div>
                           </td>
                         </tr>
@@ -858,6 +930,52 @@ const DeliveryChallanProcessedHistory: React.FC<DeliveryChallanProcessedHistoryP
           ))
         )}
       </div>
+
+      {holdTargetRecord && (
+        <div className="fixed inset-0 z-[100000] flex items-center justify-center bg-black/60 backdrop-blur-xs p-4">
+          <div className="bg-white dark:bg-boxdark border border-stroke dark:border-strokedark rounded-xl shadow-2xl max-w-md w-full p-5 space-y-4">
+            <h3 className="text-base font-bold text-black dark:text-white">
+              Set Challan {holdTargetRecord.challan_no || ''} Back to Hold
+            </h3>
+            <p className="text-xs text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 rounded-lg p-3">
+              If goods have physically left, use a Sales Return instead. This only changes the record.
+            </p>
+            <div>
+              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                Reason <span className="text-red-500">*</span>
+              </label>
+              <textarea
+                rows={3}
+                value={holdReason}
+                onChange={(e) => setHoldReason(e.target.value)}
+                placeholder="Enter reason for setting back to Hold..."
+                className="w-full rounded-lg border border-stroke dark:border-strokedark bg-transparent px-3 py-2 text-xs text-black dark:text-white focus:border-primary outline-none"
+              />
+            </div>
+            <div className="flex justify-end gap-2 pt-1">
+              <button
+                type="button"
+                disabled={settingHold}
+                onClick={() => {
+                  setHoldTargetRecord(null);
+                  setHoldReason('');
+                }}
+                className="px-3 py-1.5 rounded-lg border border-stroke dark:border-strokedark text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={settingHold || !holdReason.trim()}
+                onClick={handleSetBackToHold}
+                className="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 disabled:opacity-50 text-white text-xs font-bold cursor-pointer"
+              >
+                {settingHold ? 'Updating...' : 'Confirm Set to Hold'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

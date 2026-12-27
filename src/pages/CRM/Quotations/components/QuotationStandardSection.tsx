@@ -1,4 +1,3 @@
-import { LooseChainBadge } from '../../../../utils/looseUomHelpers';
 import React from 'react';
 import { MdAdd, MdDeleteOutline, MdInventory2 } from 'react-icons/md';
 import { formatStockWithBoxesAndPcs } from '../../../../utils/stockCalculator';
@@ -189,7 +188,7 @@ export const QuotationStandardSection: React.FC<QuotationStandardSectionProps> =
                                     PKR {price.toLocaleString()}
                                   </span>
                                   <span className="text-[10px] text-gray-400">
-                                    Stock: {formatStockWithBoxesAndPcs(p.current_stock || 0, p).inlineText}
+                                    Stock: {formatStockWithBoxesAndPcs((p as any)._calculatedStock ?? 0, p).inlineText}
                                   </span>
                                 </div>
                               </div>

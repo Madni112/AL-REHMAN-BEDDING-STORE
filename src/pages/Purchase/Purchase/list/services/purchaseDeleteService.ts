@@ -179,20 +179,7 @@ export const validateAndExecuteDeletePurchase = async (id: string | number): Pro
 
   // Only reverse stock if this purchase was NOT linked to a GRN.
   if (!targetRecord?.metadata?.grn_id) {
-    if (targetRecord?.items) {
-      for (const item of targetRecord.items) {
-        const qty = Number(item.qty || item.quantity || 0);
-        const pName = item.itemName || item.product_name;
-
-        if (pName) {
-          const { data: prod } = await supabase.from('products').select('current_stock').ilike('product_name', pName).maybeSingle();
-          if (prod) {
-            const newStock = Math.max(0, (Number(prod.current_stock) || 0) - qty);
-            await supabase.from('products').update({ current_stock: newStock }).ilike('product_name', pName);
-          }
-        }
-      }
-    }
+    // stock_balances is reversed automatically by trg_supplier_purchases_balance
   } else {
     // If it was linked to an auto-generated GRN, completely delete the GRN and its items
     await supabase.from('grn_items').delete().eq('grn_id', targetRecord.metadata.grn_id);

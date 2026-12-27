@@ -3,8 +3,6 @@ import { FieldArray } from 'formik';
 import { FiX, FiTrash2 } from 'react-icons/fi';
 import { formatStockWithBoxesAndPcs } from '../../../../utils/stockCalculator';
 import { DropdownPortal } from './DropdownPortal';
-import ChainedUomInputGrid from '../../../../components/ChainedUomInputGrid';
-import { LooseChainBadge, decomposeStockForActiveUoms } from '../../../../utils/looseUomHelpers';
 
 interface InvoiceStandardItemsTableProps {
   values: any;
@@ -79,38 +77,40 @@ export const InvoiceStandardItemsTable: React.FC<InvoiceStandardItemsTableProps>
 }) => {
   const prodNameRefs = useRef<{ [key: number]: HTMLInputElement | null }>({});
   const whRefs = useRef<{ [key: number]: HTMLInputElement | null }>({});
-  const [rowActiveUoms, setRowActiveUoms] = React.useState<Record<number, string[]>>({});
+
+  const isAnyDropdownOpen = activeProdNameIndex !== null || activeSkuIndex !== null || activeWhIndex !== null;
 
   return (
-    <div className={`border border-stroke dark:border-strokedark rounded-sm mt-4 relative ${activeProdNameIndex !== null || activeSkuIndex !== null || activeWhIndex !== null ? 'z-[60]' : 'z-10'} overflow-visible pb-4`}>
+    <div className={`invoice-flex-table border border-stroke dark:border-strokedark rounded-sm mt-4 relative ${isAnyDropdownOpen ? 'z-[60] overflow-visible' : 'z-10 overflow-x-auto'} pb-4`}>
       <FieldArray name="items">
         {({ push, remove }) => {
           const showDiscount = values.showDiscount;
           return (
-            <div className="w-full min-w-[1050px]">
+            <div className="w-full">
               <table className="w-full table-auto border-collapse text-left">
                 <thead className="bg-gray-100 dark:bg-meta-4 text-[10px] font-black uppercase text-black dark:text-white border-b">
                   <tr>
                     <th className="p-2 w-8 text-center">S#</th>
-                    <th className="p-2 min-w-[240px]">Product (Name / Code)</th>
-                    <th className="p-2 w-44">Warehouse Zone Source</th>
-                    <th className="p-2 w-32 text-center bg-emerald-50/50 dark:bg-emerald-950/20 text-emerald-700 dark:text-emerald-400 font-bold">Available Stock</th>
-                    <th className="p-2 min-w-[300px] text-center">Quantity (UOM)</th>
+                    <th className="p-2 min-w-[160px]">Product (Name / Code)</th>
+                    <th className="p-2 w-36">Warehouse Zone Source</th>
+                    <th className="p-2 w-24 text-center bg-emerald-50/50 dark:bg-emerald-950/20 text-emerald-700 dark:text-emerald-400 font-bold">Available Stock</th>
+                    <th className="p-2 w-32 text-center">Qty (UOM)</th>
+                    <th className="p-2 w-24 text-right">Sale Price</th>
                     {showDiscount && (
                       <>
-                        <th className="p-2 w-24 text-center bg-amber-50/80 dark:bg-amber-900/20 text-amber-700 dark:text-amber-400">Discount %</th>
-                        <th className="p-2 w-32 text-right bg-amber-50/80 dark:bg-amber-900/20 text-amber-700 dark:text-amber-400">Discount Amt</th>
+                        <th className="p-2 w-20 text-center bg-amber-50/80 dark:bg-amber-900/20 text-amber-700 dark:text-amber-400">Discount %</th>
+                        <th className="p-2 w-24 text-right bg-amber-50/80 dark:bg-amber-900/20 text-amber-700 dark:text-amber-400">Discount Amt</th>
                       </>
                     )}
                     {values.applyFbrTax && (
                       <>
                         <th className="p-2 w-16 text-center">GST %</th>
                         <th className="p-2 w-16 text-center">F.Tax %</th>
-                        <th className="p-2 w-24 text-right">GST Amt</th>
-                        <th className="p-2 w-24 text-right">F.Tax Amt</th>
+                        <th className="p-2 w-20 text-right">GST Amt</th>
+                        <th className="p-2 w-20 text-right">F.Tax Amt</th>
                       </>
                     )}
-                    <th className="p-2 w-36 text-right pr-4">Net Total Line</th>
+                    <th className="p-2 w-28 text-right pr-3">Net Total Line</th>
                     <th className="p-2 w-8 text-center"></th>
                   </tr>
                 </thead>
@@ -140,12 +140,8 @@ export const InvoiceStandardItemsTable: React.FC<InvoiceStandardItemsTableProps>
                     const looseUnitLabel = selectedProd?.loose_uom || 'Pcs';
                     const uomName = item.uom || selectedProd?.uom || 'MTR';
 
-                    // Calculate available stock breakdown (Overall stock before warehouse is selected; warehouse-specific after)
-                    const hasSelectedWh = Boolean(String(currentWh || '').trim());
-                    const overallStock = selectedProd ? getProductOverallStock(selectedProd) : 0;
-                    let effectiveAvailStock = hasSelectedWh
-                      ? Number(item.availableQty ?? getItemWarehouseStock(item.itemName, currentWh, item.skuCode) ?? 0)
-                      : overallStock;
+                    // Calculate available stock breakdown
+                    let effectiveAvailStock = Number(item.availableQty || 0);
                     if (editData && editData.items) {
                       const oldItems = typeof editData.items === 'string' ? JSON.parse(editData.items || '[]') : (editData.items || []);
                       const original = oldItems.find((oi: any) => oi.skuCode === item.skuCode && (oi.warehouse || editData.dispatch_warehouse || 'Main Warehouse') === (item.warehouse || values.dispatchWarehouse || 'Main Warehouse'));
@@ -247,15 +243,17 @@ export const InvoiceStandardItemsTable: React.FC<InvoiceStandardItemsTableProps>
                                     setActiveProdNameIndex(idx);
                                     setHighlightedProdNameIndex(0);
 
-                                    }}
+                                    // Exact Description match auto-sync
+                                    const matched = productsList.find(
+                                      p => p.product_name && p.product_name.toLowerCase() === typed.trim().toLowerCase()
+                                    );
+                                    if (matched) {
+                                      handleProductSelectionWithWH(matched, idx, values.dispatchWarehouse, setFieldValue, item);
+                                    }
+                                  }}
                                   placeholder="Search Description..."
                                   className="w-full bg-white dark:bg-boxdark font-bold border border-stroke dark:border-strokedark rounded p-2 pr-7 outline-none text-xs text-black dark:text-white focus:border-primary shadow-sm"
                                 />
-                                {selectedProd && (
-                                  <div className="mt-1">
-                                    <LooseChainBadge product={selectedProd} />
-                                  </div>
-                                )}
 
                                 {Boolean(item.itemName || item.skuCode) && (
                                   <button
@@ -292,7 +290,7 @@ export const InvoiceStandardItemsTable: React.FC<InvoiceStandardItemsTableProps>
                                   maxWidth={460}
                                 >
                                   <div ref={productDropdownScrollRef} className="w-full max-h-[300px] overflow-y-auto rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#1A222C] shadow-2xl divide-y divide-slate-100 dark:divide-slate-800 scrollbar-thin scrollbar-thumb-slate-300 dark:scrollbar-thumb-slate-600">
-                                    {filteredByName.map((p, pIdx) => {
+                                    {filteredByName.slice(0, 50).map((p, pIdx) => {
                                       const displaySku = p.item_sr_no || `SKU-${p.id}`;
                                       const isHighlighted = pIdx === highlightedProdNameIndex;
                                       return (
@@ -325,19 +323,20 @@ export const InvoiceStandardItemsTable: React.FC<InvoiceStandardItemsTableProps>
                                               <span className="bg-slate-100 dark:bg-slate-800 px-1 py-0.2 rounded font-bold text-primary">
                                                 {displaySku}
                                               </span>
-                                              {p.category && <span>• {p.category}</span>}
-                                                <LooseChainBadge product={p} />
+                                              {p.category && <span>&bull; {p.category}</span>}
                                             </div>
                                           </div>
                                           {(() => {
-                                            const totStock = getProductOverallStock(p);
+                                            const targetWh = item.location || values.dispatchWarehouse;
+                                            const rawWh = targetWh ? getItemWarehouseStock(p.product_name, targetWh, p.item_sr_no) : null;
+                                            const totStock = rawWh !== null && rawWh !== undefined ? rawWh : getProductOverallStock(p);
                                             const sInfo = formatStockWithBoxesAndPcs(totStock, p);
                                             return (
                                               <div className="text-right font-mono shrink-0 pl-2 flex flex-col items-end justify-center">
                                                 <span className="text-xs font-bold text-slate-800 dark:text-white">
                                                   Rs. {Number(p.retail_price || 0).toLocaleString()}
                                                 </span>
-                                                <span className={`text-[11px] font-bold ${totStock > 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-400 dark:text-slate-500'}`}>
+                                                <span className={`text-[11px] font-bold ${totStock > 0 ? 'text-emerald-600 dark:text-emerald-400' : totStock < 0 ? 'text-rose-600 dark:text-rose-400' : 'text-slate-400 dark:text-slate-500'}`}>
                                                   {sInfo.inlineText}
                                                 </span>
                                               </div>
@@ -480,81 +479,8 @@ export const InvoiceStandardItemsTable: React.FC<InvoiceStandardItemsTableProps>
                         </td>
 
                         {/* AVAILABLE STOCK */}
-                        <td className="p-2 text-center bg-success/5 text-xs w-[150px]">
+                        <td className="p-2 text-center bg-success/5 text-xs w-[140px]">
                           {(() => {
-                            const hasLooseGrid = (isTile || allowLoose) && (pcsPerBox > 1 || (Array.isArray(selectedProd?.multi_loose_units) && selectedProd.multi_loose_units.length > 0));
-                            const isOverStock = Boolean(item.itemName && Number(item.qty || 0) > totalAvailStock);
-
-                            if (hasLooseGrid && selectedProd) {
-                              const allProductUoms: string[] = [bulkUnitLabel];
-                              if (Array.isArray(selectedProd?.multi_loose_units) && selectedProd.multi_loose_units.length > 0) {
-                                selectedProd.multi_loose_units.forEach((t: any) => {
-                                  if (t?.uom) allProductUoms.push(String(t.uom).trim().toUpperCase());
-                                });
-                              } else if (looseUnitLabel) {
-                                allProductUoms.push(looseUnitLabel);
-                              }
-
-                              // Before warehouse is selected: show overall stock across ALL product UOM tiers.
-                              // Once warehouse is selected: link stock breakdown to the active inputs in QTY & PRICING (UOM).
-                              const activeUomsForRow = !hasSelectedWh
-                                ? allProductUoms
-                                : rowActiveUoms[idx] && rowActiveUoms[idx].length > 0
-                                ? rowActiveUoms[idx]
-                                : [bulkUnitLabel];
-                              const parts = decomposeStockForActiveUoms(
-                                totalAvailStock,
-                                activeUomsForRow,
-                                selectedProd
-                              );
-                              const primaryPart = parts[0];
-                              const subParts = parts.slice(1);
-
-                              return (
-                                <div className="flex flex-col items-center justify-center font-mono gap-0.5">
-                                  <span
-                                    className={`font-black text-xs ${
-                                      isOverStock || totalAvailStock <= 0
-                                        ? 'text-rose-600 dark:text-rose-400'
-                                        : 'text-emerald-600 dark:text-emerald-400'
-                                    }`}
-                                  >
-                                    {primaryPart
-                                      ? `${primaryPart.qty.toLocaleString(undefined, { maximumFractionDigits: 4 })} ${primaryPart.uom}`
-                                      : `${totalAvailStock.toLocaleString(undefined, { maximumFractionDigits: 4 })} ${bulkUnitLabel}`}
-                                  </span>
-                                  {subParts.length > 0 && (
-                                    <div className="flex items-center justify-center gap-1 flex-wrap">
-                                      {subParts.map((sp, sIdx) => (
-                                        <span
-                                          key={sIdx}
-                                          style={{
-                                            backgroundColor:
-                                              sp.qty > 0
-                                                ? 'color-mix(in srgb, var(--color-primary, #0D1540) 12%, transparent)'
-                                                : 'color-mix(in srgb, var(--color-primary, #0D1540) 5%, transparent)',
-                                            borderColor:
-                                              sp.qty > 0
-                                                ? 'color-mix(in srgb, var(--color-primary, #0D1540) 28%, transparent)'
-                                                : 'color-mix(in srgb, var(--color-primary, #0D1540) 15%, transparent)',
-                                            color: 'var(--color-primary, #0D1540)',
-                                          }}
-                                          className={`text-[10px] font-bold px-1.5 py-0.2 rounded border ${
-                                            sp.qty === 0 ? 'opacity-65' : ''
-                                          }`}
-                                        >
-                                          +{sp.qty.toLocaleString(undefined, { maximumFractionDigits: 4 })} {sp.uom}
-                                        </span>
-                                      ))}
-                                    </div>
-                                  )}
-                                  <span className="text-[9.5px] font-sans text-slate-400 dark:text-slate-500">
-                                    {hasSelectedWh ? currentWh : 'Overall Stock'}
-                                  </span>
-                                </div>
-                              );
-                            }
-
                             const sInfo = formatStockWithBoxesAndPcs(totalAvailStock, selectedProd, item.uom);
                             if (sInfo.isBoxProduct && sInfo.piecesPerBox > 1) {
                               return (
@@ -573,54 +499,99 @@ export const InvoiceStandardItemsTable: React.FC<InvoiceStandardItemsTableProps>
                                 <span className={`font-black text-xs ${totalAvailStock > 0 ? 'text-success' : 'text-danger'}`}>
                                   {totalAvailStock.toFixed(2)} {uomName}
                                 </span>
-                                <span className="text-[9.5px] font-sans text-slate-400 dark:text-slate-500">
-                                  {hasSelectedWh ? currentWh : 'Overall Stock'}
-                                </span>
                               </div>
                             );
                           })()}
                         </td>
 
-                        {/* QTY & PRICING (UOM) */}
-                        <td className="p-2 min-w-[320px]">
-                          {((isTile || allowLoose) && (pcsPerBox > 1 || (Array.isArray(selectedProd?.multi_loose_units) && selectedProd.multi_loose_units.length > 0))) ? (
-                            <ChainedUomInputGrid
-                              primaryUom={bulkUnitLabel || 'Unit'}
-                              primaryQuantity={Number(item.qty) || 0}
-                              primaryRate={Number(item.rp) || 0}
-                              tiers={
-                                Array.isArray(selectedProd?.multi_loose_units) && selectedProd.multi_loose_units.length > 0
-                                  ? selectedProd.multi_loose_units
-                                  : [{ uom: looseUnitLabel, ratio: pcsPerBox, costPrice: selectedProd?.loose_purchase_price, salePrice: selectedProd?.loose_sale_price }]
-                              }
-                              tierQuantities={item.tier_quantities}
-                              tierRates={item.tier_rates}
-                              mode="sale"
-                              onActiveUomsChange={(uoms) => {
-                                setRowActiveUoms(prev => {
-                                  const existing = prev[idx];
-                                  if (existing && existing.length === uoms.length && existing.every((v, i) => v === uoms[i])) {
-                                    return prev;
-                                  }
-                                  return { ...prev, [idx]: uoms };
-                                });
-                              }}
-                              onChange={({ primaryQuantity, tierQuantities, tierRates, totalConvertedPrimaryQty, totalLineAmount }) => {
-                                setFieldValue(`items.${idx}.qty`, totalConvertedPrimaryQty);
-                                setFieldValue(`items.${idx}.tier_quantities`, tierQuantities);
-                                setFieldValue(`items.${idx}.tier_rates`, tierRates);
+                        {/* QTY (UOM) */}
+                        <td className="p-2 w-48">
+                          {((isTile || allowLoose) && pcsPerBox > 1) ? (
+                            (() => {
+                              const currentQty = Number(item.qty || 0);
+                              const bulkCount = Math.floor(currentQty);
+                              const looseCount = Math.round((currentQty - bulkCount) * pcsPerBox);
+                              const isOverStock = Boolean(item.itemName && Number(item.qty || 0) > totalAvailStock);
 
-                                if (totalConvertedPrimaryQty > 0 && totalLineAmount > 0) {
-                                  const effectiveSaleRate = Number((totalLineAmount / totalConvertedPrimaryQty).toFixed(2));
-                                  setFieldValue(`items.${idx}.rp`, effectiveSaleRate);
-                                }
+                              return (
+                                <div className="flex flex-col gap-1">
+                                  <div className={`flex items-center gap-1.5 rounded-lg px-2 py-1 border transition shadow-inner ${isOverStock ? 'bg-rose-50 dark:bg-rose-900/20 border-rose-400 dark:border-rose-800' : 'bg-slate-50 dark:bg-slate-800 border-stroke dark:border-strokedark'}`}>
+                                    {/* BULK UNIT INPUT */}
+                                    <div className="flex-1 flex items-center bg-white dark:bg-boxdark border border-stroke dark:border-strokedark rounded px-1.5 py-0.5 focus-within:border-primary shadow-xs">
+                                      <input
+                                        type="text"
+                                        inputMode="numeric"
+                                        onKeyDown={blockInvalidChar}
+                                        value={bulkCount === 0 ? '' : bulkCount}
+                                        placeholder="0"
+                                        onChange={(e) => {
+                                          const val = e.target.value.trim();
+                                          const newBulk = val === '' ? 0 : Math.max(0, parseInt(val, 10) || 0);
+                                          const currentLoose = Math.round((Number(item.qty || 0) - Math.floor(Number(item.qty || 0))) * pcsPerBox);
+                                          const combinedQty = Number((newBulk + currentLoose / pcsPerBox).toFixed(3));
+                                          setFieldValue(`items.${idx}.qty`, combinedQty);
 
-                                const disPer = Math.max(0, Number(item.discountPer) || 0);
-                                if (disPer > 0) {
-                                  setFieldValue(`items.${idx}.discountAmt`, Number(((totalLineAmount * disPer) / 100).toFixed(2)));
-                                }
-                              }}
-                            />
+                                          const currentRp = Math.max(0, Number(item.rp) || 0);
+                                          const gross = combinedQty * currentRp;
+                                          const disPer = Math.max(0, Number(item.discountPer) || 0);
+                                          if (disPer > 0) {
+                                            setFieldValue(`items.${idx}.discountAmt`, Number(((gross * disPer) / 100).toFixed(2)));
+                                          }
+                                        }}
+                                        className="w-full bg-transparent text-center font-black text-xs text-primary outline-none min-w-[28px]"
+                                      />
+                                      <span className="text-[10px] font-bold text-gray-500 dark:text-gray-400 pl-1 select-none">{bulkUnitLabel}</span>
+                                    </div>
+
+                                    <span className="text-gray-400 font-black text-xs select-none">+</span>
+
+                                    {/* LOOSE SUB-UNIT INPUT */}
+                                    <div className="flex-1 flex items-center bg-white dark:bg-boxdark border border-stroke dark:border-strokedark rounded px-1.5 py-0.5 focus-within:border-emerald-500 shadow-xs">
+                                      <input
+                                        type="text"
+                                        inputMode="numeric"
+                                        onKeyDown={blockInvalidChar}
+                                        value={looseCount === 0 ? '' : looseCount}
+                                        placeholder="0"
+                                        title={`${pcsPerBox} pcs/${bulkUnitLabel}`}
+                                        onChange={(e) => {
+                                          const val = e.target.value.trim();
+                                          const enteredLoose = val === '' ? 0 : Math.max(0, parseInt(val, 10) || 0);
+                                          const currentBulk = Math.floor(Number(item.qty || 0));
+
+                                          const extraBulk = Math.floor(enteredLoose / pcsPerBox);
+                                          const remLoose = enteredLoose % pcsPerBox;
+                                          const finalBulk = currentBulk + extraBulk;
+                                          const combinedQty = remLoose > 0
+                                            ? Number((finalBulk + remLoose / pcsPerBox).toFixed(3))
+                                            : finalBulk;
+
+                                          setFieldValue(`items.${idx}.qty`, combinedQty);
+
+                                          const currentRp = Math.max(0, Number(item.rp) || 0);
+                                          const gross = combinedQty * currentRp;
+                                          const disPer = Math.max(0, Number(item.discountPer) || 0);
+                                          if (disPer > 0) {
+                                            setFieldValue(`items.${idx}.discountAmt`, Number(((gross * disPer) / 100).toFixed(2)));
+                                          }
+                                        }}
+                                        className="w-full bg-transparent text-center font-black text-xs text-emerald-600 dark:text-emerald-400 outline-none min-w-[28px]"
+                                      />
+                                      <span className="text-[10px] font-bold text-gray-500 dark:text-gray-400 pl-1 select-none">{looseUnitLabel}</span>
+                                    </div>
+                                  </div>
+
+                                  <div className="text-center font-mono text-[9px] text-slate-500 dark:text-slate-400">
+                                    Total: <strong>{currentQty}</strong> {bulkUnitLabel} ({bulkCount} {bulkUnitLabel} + {looseCount} {looseUnitLabel})
+                                  </div>
+                                  {isOverStock && (
+                                    <span className="text-[10px] font-bold text-rose-600 dark:text-rose-400 text-center leading-tight">
+                                      entering more than stock amount
+                                    </span>
+                                  )}
+                                </div>
+                              );
+                            })()
                           ) : (
                             (() => {
                               const u = String(uomName || selectedProd?.uom || 'MTR').trim().toUpperCase();
@@ -631,66 +602,38 @@ export const InvoiceStandardItemsTable: React.FC<InvoiceStandardItemsTableProps>
                               const isOverStock = Boolean(item.itemName && Number(item.qty || 0) > totalAvailStock);
 
                               return (
-                                <div className="flex flex-col gap-1.5">
-                                  <div className="flex items-center gap-2">
-                                    <div className={`flex-1 flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 border transition ${isOverStock ? 'bg-rose-50 dark:bg-rose-900/20 border-rose-400 dark:border-rose-800' : 'bg-white dark:bg-meta-4 border-slate-300 dark:border-strokedark'}`}>
-                                      <input
-                                        type="text"
-                                        inputMode={isDecimalUom ? "decimal" : "numeric"}
-                                        onKeyDown={(e) => {
-                                          blockInvalidChar(e);
-                                          if (!isDecimalUom && (e.key === '.' || e.key === 'Decimal')) {
-                                            e.preventDefault();
-                                          }
-                                        }}
-                                        name={`items.${idx}.qty`}
-                                        value={item.qty === 0 ? '' : item.qty}
-                                        onChange={(e) => {
-                                          const val = e.target.value;
-                                          const regex = isDecimalUom ? /^\d*\.?\d*$/ : /^\d*$/;
-                                          if (val === '' || regex.test(val)) {
-                                            setFieldValue(`items.${idx}.qty`, val);
-                                            const newQty = parseFloat(val) || 0;
-                                            const currentRp = Math.max(0, Number(item.rp) || 0);
-                                            const gross = newQty * currentRp;
-                                            const disPer = Math.max(0, Number(item.discountPer) || 0);
-                                            if (disPer > 0) {
-                                              setFieldValue(`items.${idx}.discountAmt`, Number(((gross * disPer) / 100).toFixed(2)));
-                                            }
-                                          }
-                                        }}
-                                        placeholder="0"
-                                        className={`w-full bg-transparent font-black text-center text-xs outline-none ${isOverStock ? 'text-rose-600 dark:text-rose-400' : 'text-primary'}`}
-                                      />
-                                      <span className="text-gray-400 text-[10px] font-bold select-none">{uomName}</span>
-                                    </div>
-
-                                    {/* Standard Price Input */}
-                                    <div className="flex items-center bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-strokedark rounded-xl px-2 py-1.5 w-28">
-                                      <span className="text-[10px] text-gray-400 font-sans mr-1">Rs.</span>
-                                      <input
-                                        type="number"
-                                        min="0"
-                                        step="any"
-                                        onKeyDown={blockInvalidChar}
-                                        onInput={(e: any) => { if (Number(e.target.value) < 0) e.target.value = 0; }}
-                                        name={`items.${idx}.rp`}
-                                        value={item.rp}
-                                        onChange={(e) => {
-                                          const newRp = Math.max(0, Number(e.target.value) || 0);
-                                          setFieldValue(`items.${idx}.rp`, newRp);
-                                          const q = parseFloat(item.qty) || 0;
-                                          const gross = q * newRp;
+                                <div className="flex flex-col gap-1">
+                                  <div className={`flex items-center gap-1.5 rounded px-2 py-1.5 border transition ${isOverStock ? 'bg-rose-50 dark:bg-rose-900/20 border-rose-400 dark:border-rose-800' : 'bg-slate-50 dark:bg-slate-800 border-stroke dark:border-strokedark'}`}>
+                                    <input
+                                      type="text"
+                                      inputMode={isDecimalUom ? "decimal" : "numeric"}
+                                      onKeyDown={(e) => {
+                                        blockInvalidChar(e);
+                                        if (!isDecimalUom && (e.key === '.' || e.key === 'Decimal')) {
+                                          e.preventDefault();
+                                        }
+                                      }}
+                                      name={`items.${idx}.qty`}
+                                      value={item.qty === 0 ? '' : item.qty}
+                                      onChange={(e) => {
+                                        const val = e.target.value;
+                                        const regex = isDecimalUom ? /^\d*\.?\d*$/ : /^\d*$/;
+                                        if (val === '' || regex.test(val)) {
+                                          setFieldValue(`items.${idx}.qty`, val);
+                                          const newQty = parseFloat(val) || 0;
+                                          const currentRp = Math.max(0, Number(item.rp) || 0);
+                                          const gross = newQty * currentRp;
                                           const disPer = Math.max(0, Number(item.discountPer) || 0);
                                           if (disPer > 0) {
                                             setFieldValue(`items.${idx}.discountAmt`, Number(((gross * disPer) / 100).toFixed(2)));
                                           }
-                                        }}
-                                        className="w-full bg-transparent font-mono font-bold text-xs text-right outline-none text-slate-800 dark:text-slate-100"
-                                      />
-                                    </div>
+                                        }
+                                      }}
+                                      placeholder="0"
+                                      className={`w-full bg-transparent font-black text-center text-xs outline-none ${isOverStock ? 'text-rose-600 dark:text-rose-400' : 'text-primary'}`}
+                                    />
+                                    <span className="shrink-0 border-l border-slate-300 dark:border-slate-600 pl-1.5 text-gray-500 dark:text-gray-400 text-[10px] font-bold select-none">{uomName}</span>
                                   </div>
-
                                   {isOverStock && (
                                     <span className="text-[10px] font-bold text-rose-600 dark:text-rose-400 text-center leading-tight">
                                       entering more than stock amount
@@ -699,6 +642,52 @@ export const InvoiceStandardItemsTable: React.FC<InvoiceStandardItemsTableProps>
                                 </div>
                               );
                             })()
+                          )}
+                        </td>
+
+                        {/* SALE PRICE */}
+                        <td className="p-2">
+                          <input
+                            type="number"
+                            min="0"
+                            step="any"
+                            onKeyDown={blockInvalidChar}
+                            onInput={(e: any) => { if (Number(e.target.value) < 0) e.target.value = 0; }}
+                            name={`items.${idx}.rp`}
+                            value={item.rp}
+                            onChange={(e) => {
+                              const newRp = Math.max(0, Number(e.target.value) || 0);
+                              setFieldValue(`items.${idx}.rp`, newRp);
+                              if (!Number(selectedProd?.loose_sale_price) && pcsPerBox > 1) {
+                                setFieldValue(`items.${idx}.piecePrice`, Number((newRp / pcsPerBox).toFixed(2)));
+                              }
+                            }}
+                            className={`w-full bg-transparent text-right font-bold outline-none border rounded p-1 ${hasAttempted && (errors.items as any)?.[idx] && (!item.rp || item.rp < 0) ? 'border-red-500 bg-red-50/10' : 'border-transparent'}`}
+                          />
+                          {((isTile || allowLoose) && pcsPerBox > 1) && (
+                            <div className="flex items-center gap-1 bg-emerald-50/50 dark:bg-emerald-950/20 border border-emerald-200 dark:border-emerald-800/40 rounded px-1.5 py-0.5 mt-1">
+                              <span className="text-[9px] font-bold text-emerald-700 dark:text-emerald-400 whitespace-nowrap">
+                                /{looseUnitLabel}:
+                              </span>
+                              <input
+                                type="number"
+                                min="0"
+                                step="any"
+                                onKeyDown={blockInvalidChar}
+                                value={item.piecePrice !== undefined && item.piecePrice !== '' ? item.piecePrice : (Number(selectedProd?.loose_sale_price) > 0 ? Number(selectedProd.loose_sale_price) : (pcsPerBox > 0 ? Number(((Number(item.rp) || 0) / pcsPerBox).toFixed(2)) : ''))}
+                                onChange={(e) => {
+                                  const enteredPrice = Math.max(0, Number(e.target.value) || 0);
+                                  setFieldValue(`items.${idx}.piecePrice`, enteredPrice);
+                                }}
+                                placeholder="0"
+                                className="w-full bg-transparent font-mono font-bold text-[11px] text-right text-emerald-700 dark:text-emerald-400 outline-none"
+                              />
+                            </div>
+                          )}
+                          {Number(item.itemServiceCharges) > 0 && (
+                            <div className="text-[9px] text-indigo-600 dark:text-indigo-400 font-bold text-right mt-0.5 whitespace-nowrap">
+                              Svc: Rs.{Number(item.itemServiceCharges).toFixed(0)}
+                            </div>
                           )}
                         </td>
 

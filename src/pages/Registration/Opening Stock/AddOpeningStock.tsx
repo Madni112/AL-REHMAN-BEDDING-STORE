@@ -14,8 +14,7 @@ import {
     emptyItemRow,
     assertNoDuplicateRows,
     buildPayloads,
-    aggregateByProduct,
-    updateProductStock
+    aggregateByProduct
 } from './utils/openingStockHelpers';
 import OpeningStockHeaderCard from './components/OpeningStockHeaderCard';
 import OpeningStockMultiForm from './components/OpeningStockMultiForm';
@@ -28,7 +27,7 @@ const multiValidationSchema = Yup.object().shape({
     items: Yup.array().of(
         Yup.object().shape({
             itemName: Yup.string().required('Select a product'),
-            qty: Yup.number().typeError('Number only').min(0.001, 'Min 0.001').required('Required'),
+            qty: Yup.number().typeError('Number only').min(0, 'Min 0').required('Required'),
             purchasePrice: Yup.number().typeError('Number only').min(0, 'Min 0').required('Required'),
             expiryDate: Yup.string().nullable()
         })
@@ -192,12 +191,11 @@ const AddOpeningStock = () => {
             const sharedStockNo = generateUniqueStockNo();
             const payloads = buildPayloads(rows, sharedStockNo, values, products);
 
-            const { error: stockError } = await supabase.from('opening_stocks').insert(payloads);
-            if (stockError) throw stockError;
-
-            // Increase products.current_stock once per distinct product (aggregated qty)
-            for (const [nameKey, totalQty] of Object.entries(aggregateByProduct(rows))) {
-                await updateProductStock(nameKey, totalQty);
+            const chunkSize = 100;
+            for (let i = 0; i < payloads.length; i += chunkSize) {
+                const chunk = payloads.slice(i, i + chunkSize);
+                const { error: stockError } = await supabase.from('opening_stocks').insert(chunk);
+                if (stockError) throw stockError;
             }
 
             // Record in audit_logs
@@ -261,6 +259,7 @@ const AddOpeningStock = () => {
                 }
 
                 return {
+                    id: r.id,
                     itemCode: r.skuCode || r.item_code || r.itemCode || r.skucode || '',
                     itemName: r.itemName || r.product_name || r.itemname || '',
                     qty: totalQty,
@@ -292,26 +291,78 @@ const AddOpeningStock = () => {
                 return;
             }
 
-            // 1. Revert stock added by the old batch
-            for (const [nameKey, qty] of Object.entries(aggregateByProduct(stockBatch))) {
-                await updateProductStock(nameKey, -qty);
+            // 1. Diff against loaded snapshot (stockBatch)
+            const snapshotById = new Map<any, any>();
+            (stockBatch || []).forEach((orig: any) => {
+                if (orig.id !== undefined && orig.id !== null) {
+                    snapshotById.set(orig.id, orig);
+                }
+            });
+
+            const currentIds = new Set(rows.map((r: any) => r.id).filter((id: any) => id !== undefined && id !== null));
+            const removedIds = Array.from(snapshotById.keys()).filter((id) => !currentIds.has(id));
+
+            const newRows: any[] = [];
+            const changedRows: { id: any; payload: any }[] = [];
+
+            const builtPayloads = buildPayloads(rows, batchStockNo, values, products);
+            rows.forEach((r: any, idx: number) => {
+                const p = builtPayloads[idx];
+                const normalizedQty = Number(p.quantity ?? p.qty ?? 0);
+                p.quantity = normalizedQty;
+                p.qty = normalizedQty;
+
+                if (r.id === undefined || r.id === null || !snapshotById.has(r.id)) {
+                    newRows.push(p);
+                } else {
+                    const orig = snapshotById.get(r.id);
+                    const origName = String(orig.product_name || orig.itemName || orig.itemname || '').trim().toLowerCase();
+                    const origLoc = String(orig.location || '').trim().toLowerCase();
+                    const origQty = Number(orig.quantity ?? orig.qty ?? 0);
+                    const origCost = Number(orig.purchase_price ?? orig.rate ?? orig.rp ?? orig.purchasePrice ?? 0);
+
+                    const newName = String(p.product_name || '').trim().toLowerCase();
+                    const newLoc = String(p.location || '').trim().toLowerCase();
+                    const newCost = Number(p.purchase_price ?? p.rate ?? 0);
+
+                    if (
+                        origName !== newName ||
+                        origLoc !== newLoc ||
+                        Math.abs(origQty - normalizedQty) > 0.0001 ||
+                        Math.abs(origCost - newCost) > 0.0001
+                    ) {
+                        changedRows.push({ id: r.id, payload: p });
+                    }
+                }
+            });
+
+            if (removedIds.length === 0 && changedRows.length === 0 && newRows.length === 0) {
+                toast('No changes');
+                return;
             }
 
-            // 2. Remove old lines
-            const oldIds = stockBatch.map((r: any) => r.id).filter(Boolean);
-            if (oldIds.length > 0) {
-                const { error: delError } = await supabase.from('opening_stocks').delete().in('id', oldIds);
+            // 2. DELETE only removed rows
+            const chunkSize = 100;
+            for (let i = 0; i < removedIds.length; i += chunkSize) {
+                const idChunk = removedIds.slice(i, i + chunkSize);
+                const { error: delError } = await supabase.from('opening_stocks').delete().in('id', idChunk);
                 if (delError) throw delError;
             }
 
-            // 3. Insert updated lines under the same Stock No
-            const payloads = buildPayloads(rows, batchStockNo, values, products);
-            const { error: insError } = await supabase.from('opening_stocks').insert(payloads);
-            if (insError) throw insError;
+            // 3. UPDATE only changed rows
+            for (const item of changedRows) {
+                const { error: updError } = await supabase
+                    .from('opening_stocks')
+                    .update(item.payload)
+                    .eq('id', item.id);
+                if (updError) throw updError;
+            }
 
-            // 4. Re-apply stock for the new lines
-            for (const [nameKey, qty] of Object.entries(aggregateByProduct(rows))) {
-                await updateProductStock(nameKey, qty);
+            // 4. INSERT only newly added rows (chunked)
+            for (let i = 0; i < newRows.length; i += chunkSize) {
+                const insChunk = newRows.slice(i, i + chunkSize);
+                const { error: insError } = await supabase.from('opening_stocks').insert(insChunk);
+                if (insError) throw insError;
             }
 
             // Record batch update in audit_logs

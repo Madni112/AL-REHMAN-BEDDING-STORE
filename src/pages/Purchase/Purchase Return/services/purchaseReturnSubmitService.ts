@@ -88,7 +88,7 @@ export const handleSubmitPurchaseReturn = async ({
       if (!pName) return;
       const key = pName.toLowerCase();
       const matchedProd = productList.find((p: any) => p.product_name === t.itemName || p.item_sr_no === t.skuCode);
-      const rawPcs = Number(matchedProd?.pieces_per_box ?? matchedProd?.pcs_per_box ?? 4);
+      const rawPcs = Number(matchedProd?.pieces_per_box ?? matchedProd?.pcs_per_box ?? 0);
       const pcsPerBox = rawPcs > 0 ? rawPcs : 4;
       const totalBoxes = Number(t.boxQty || 0) + (Number(t.loosePcs || 0) / pcsPerBox);
       if (!requestedReturns[key]) {
@@ -217,7 +217,8 @@ export const handleSubmitPurchaseReturn = async ({
     }
 
     const convertedTileItems = validTileItems.map((t: any) => {
-      const ppb = Math.max(1, Number(t.piecesPerBox) || 4);
+      const ppb = Number(t.piecesPerBox || 0);
+      if (ppb <= 1) throw new Error(`Missing pieces_per_box for tile "${t.itemName || ''}".`);
       const bQty = Number(t.boxQty || 0);
       const lPcs = Number(t.loosePcs || 0);
       const totalBoxes = Number((bQty + (lPcs / ppb)).toFixed(3));
@@ -398,35 +399,12 @@ export const handleSubmitPurchaseReturn = async ({
         .eq('id', editData.id)
         .single();
 
-      if (oldRtn?.items) {
-        for (const oldItem of oldRtn.items) {
-          const oQty = Number(oldItem.qty || oldItem.quantity || 0);
-          const oName = oldItem.itemName || oldItem.product_name;
-
-          const { data: prod } = await supabase.from('products').select('current_stock').ilike('product_name', oName).maybeSingle();
-          if (prod) {
-            await supabase.from('products').update({ current_stock: (Number(prod.current_stock) || 0) + oQty }).ilike('product_name', oName);
-          }
-        }
-      }
-
       // Update record
       const { error: updateErr } = await supabase
         .from('purchase_returns')
         .update(databasePayload)
         .eq('id', editData.id);
       if (updateErr) throw updateErr;
-
-      // Deduct new return stock (-)
-      for (const newItem of mergedAllReturnItems) {
-        const nQty = Number(newItem.qty || 0);
-        const nName = newItem.itemName;
-
-        const { data: prod } = await supabase.from('products').select('current_stock').ilike('product_name', nName).maybeSingle();
-        if (prod) {
-          await supabase.from('products').update({ current_stock: Math.max(0, (Number(prod.current_stock) || 0) - nQty) }).ilike('product_name', nName);
-        }
-      }
     } else {
       // Insert new return record
       const { data: insertedRecord, error: insertErr } = await supabase
@@ -436,17 +414,6 @@ export const handleSubmitPurchaseReturn = async ({
         .single();
       if (insertErr) throw insertErr;
       savedRecordId = insertedRecord?.id;
-
-      // Deduct stock (-)
-      for (const item of mergedAllReturnItems) {
-        const qty = Number(item.qty || 0);
-        const pName = item.itemName;
-
-        const { data: prod } = await supabase.from('products').select('current_stock').ilike('product_name', pName).maybeSingle();
-        if (prod) {
-          await supabase.from('products').update({ current_stock: Math.max(0, (Number(prod.current_stock) || 0) - qty) }).ilike('product_name', pName);
-        }
-      }
     }
 
     // Auto-post financial vouchers (PRV & VRV)

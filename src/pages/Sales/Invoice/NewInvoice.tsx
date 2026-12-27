@@ -1,5 +1,4 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
-import { catalogHasTileProducts } from '../../../utils/looseUomHelpers';
 import InvoiceHeader from './components/InvoiceHeader';
 import InvoiceTileItemsTable from './components/InvoiceTileItemsTable';
 import InvoiceStandardItemsTable from './components/InvoiceStandardItemsTable';
@@ -7,7 +6,41 @@ import InvoiceReturnItemsSection from './components/InvoiceReturnItemsSection';
 import InvoiceChallanSection from './components/InvoiceChallanSection';
 import InvoiceSummaryFooter from './components/InvoiceSummaryFooter';
 import { getAvailableStock, getTotalAvailableStock, getWarehouseAvailableStock, fetchStockDataset, formatStockWithBoxesAndPcs } from '../../../utils/stockCalculator';
-import { Formik, Form, FieldArray } from 'formik';
+import { Formik, Form, FieldArray, useFormikContext } from 'formik';
+
+const extractFirstError = (err: any): string | null => {
+  if (!err) return null;
+  if (typeof err === 'string') return err;
+  if (Array.isArray(err)) {
+    for (const item of err) {
+      const found = extractFirstError(item);
+      if (found) return found;
+    }
+    return null;
+  }
+  if (typeof err === 'object') {
+    for (const val of Object.values(err)) {
+      const found = extractFirstError(val);
+      if (found) return found;
+    }
+  }
+  return null;
+};
+
+const FormikErrorToast: React.FC = () => {
+  const { submitCount, isValidating, isValid, errors } = useFormikContext<any>();
+  const lastSubmitCountRef = useRef(0);
+  useEffect(() => {
+    if (submitCount > lastSubmitCountRef.current && !isValidating) {
+      lastSubmitCountRef.current = submitCount;
+      if (!isValid) {
+        const msg = extractFirstError(errors);
+        if (msg) toast.error(msg);
+      }
+    }
+  }, [submitCount, isValidating, isValid, errors]);
+  return null;
+};
 import * as Yup from 'yup';
 import { supabase, fetchAllPages } from '../../../Context/supabaseClient';
 import { toast } from 'react-hot-toast';
@@ -591,7 +624,7 @@ const NewInvoice = () => {
           items.forEach((item: any) => {
             const nameKey = String(item.itemName || item.product_name || '').toLowerCase().trim();
             if (!nameKey) return;
-            const ppb = Math.max(1, Number(item.piecesPerBox || item.pcsPerBox || 4));
+            const ppb = Number(item.piecesPerBox || item.pcsPerBox || 0);
             const boxQty = Number(item.boxQty || (item.isTileItem ? item.qty : 0) || 0);
             const loose = Number(item.loosePcs || 0);
             const pieces = (boxQty * ppb) + loose;
@@ -617,28 +650,24 @@ const NewInvoice = () => {
       if (!productsList || productsList.length === 0) return;
       const map: Record<string, number> = {};
 
-      if (stockDataset) {
-        if (stockDataset.balancesMode && Array.isArray(stockDataset.balances)) {
-          (stockDataset.balances || []).forEach((r: any) => {
+      if (stockDataset?.balancesMode && Array.isArray(stockDataset.balances)) {
+        (stockDataset.balances || []).forEach((r: any) => {
+          const name = String(r.product_name || '').toLowerCase().trim();
+          map[name] = (map[name] || 0) + (Number(r.quantity) || 0);
+        });
+      } else {
+        const { data: balRows } = await fetchAllPages(supabase.from('stock_balances').select('product_name, quantity'));
+        if (Array.isArray(balRows) && balRows.length > 0) {
+          balRows.forEach((r: any) => {
             const name = String(r.product_name || '').toLowerCase().trim();
             map[name] = (map[name] || 0) + (Number(r.quantity) || 0);
           });
-        } else {
-          for (const p of productsList) {
-            const name = (p.product_name || '').toLowerCase().trim();
-            try {
-              const val = await getTotalAvailableStock(p.product_name, stockDataset);
-              map[name] = val;
-            } catch {
-              map[name] = Number(p.current_stock || 0);
-            }
-          }
         }
       }
       productsList.forEach(p => {
         const name = (p.product_name || '').toLowerCase().trim();
         if (map[name] === undefined) {
-          map[name] = Number(p.current_stock || 0);
+          map[name] = 0;
         }
       });
       if (!isCancelled) {
@@ -652,8 +681,7 @@ const NewInvoice = () => {
   const getProductOverallStock = (p: any): number => {
     if (!p) return 0;
     const key = String(p.product_name || '').toLowerCase().trim();
-    if (totalStockMap[key] !== undefined) return totalStockMap[key];
-    return Number(p.current_stock || 0);
+    return totalStockMap[key] ?? 0;
   };
 
   const getTileStockBreakdown = (p: any) => {
@@ -662,7 +690,7 @@ const NewInvoice = () => {
     if (pcsPerBox <= 1) {
       const match = String(p.product_description || '').match(/Box:\s*(\d+)\s*pcs/i);
       if (match && Number(match[1]) > 0) pcsPerBox = Number(match[1]);
-      else pcsPerBox = 4;
+      else pcsPerBox = 0;
     }
     const totalPieces = Math.round(totStock * pcsPerBox);
     const boxes = Math.floor(totalPieces / pcsPerBox);
@@ -707,23 +735,31 @@ const NewInvoice = () => {
     const fetchCompleteEnterpriseCatalog = async () => {
       try {
         setInitialLoading(true);
-        const { data: rawCust } = await fetchAllPages(supabase.from('customers').select('*'));
-        let { data: prod, error: prodErr } = await fetchAllPages(supabase.from('products').select('id, product_name, current_stock, retail_price, purchase_price, item_sr_no, category, sub_category, sub_sub_category, hs_code, uom, pieces_per_box, pcs_per_box, pieces_per_packing, product_description, bin, item_type, service_charges, allow_loose_sales, loose_uom, loose_conversion_ratio, loose_sale_price, multi_loose_units'));
-        if (prodErr && (prodErr.message?.includes('multi_loose_units') || prodErr.message?.includes('allow_loose_sales') || prodErr.code === '42703')) {
-          const fallbackRes = await fetchAllPages(supabase.from('products').select('id, product_name, current_stock, retail_price, purchase_price, item_sr_no, category, sub_category, sub_sub_category, hs_code, uom, pieces_per_box, pcs_per_box, pieces_per_packing, product_description, bin, item_type, service_charges, allow_loose_sales, loose_uom, loose_conversion_ratio, loose_sale_price'));
+        const [
+          { data: rawCust },
+          prodRes,
+          { data: sm },
+          { data: trans },
+          { data: locMaster },
+          { data: wh },
+          { data: invWh },
+          { data: rawBnk },
+        ] = await Promise.all([
+          fetchAllPages(supabase.from('customers').select('*')),
+          fetchAllPages(supabase.from('products').select('id, product_name, current_stock, retail_price, purchase_price, item_sr_no, category, sub_category, sub_sub_category, hs_code, uom, pieces_per_box, pcs_per_box, pieces_per_packing, product_description, bin, item_type, service_charges, allow_loose_sales, loose_uom, loose_conversion_ratio, loose_sale_price')),
+          fetchAllPages(supabase.from('salesmen').select('id, name, invoice_name, invoice_names')),
+          fetchAllPages(supabase.from('logistics_transportation').select('id, name, base_charges')),
+          fetchAllPages(supabase.from('inventory_locations').select('name')),
+          fetchAllPages(supabase.from('opening_stocks').select('location')),
+          fetchAllPages(supabase.from('warehouse_inventory').select('warehouse_name')),
+          fetchAllPages(supabase.from('banks').select('*')),
+        ]);
+        let prod = prodRes.data;
+        const prodErr = prodRes.error;
+        if (prodErr && (prodErr.message?.includes('allow_loose_sales') || prodErr.code === '42703')) {
+          const fallbackRes = await fetchAllPages(supabase.from('products').select('id, product_name, current_stock, retail_price, purchase_price, item_sr_no, category, sub_category, sub_sub_category, hs_code, uom, pieces_per_box, pcs_per_box, pieces_per_packing, product_description, bin, item_type, service_charges'));
           prod = fallbackRes.data;
-          if (fallbackRes.error) {
-            const basicRes = await fetchAllPages(supabase.from('products').select('id, product_name, current_stock, retail_price, purchase_price, item_sr_no, category, sub_category, sub_sub_category, hs_code, uom, pieces_per_box, pcs_per_box, pieces_per_packing, product_description, bin, item_type, service_charges'));
-            prod = basicRes.data;
-          }
         }
-
-        const { data: sm } = await fetchAllPages(supabase.from('salesmen').select('id, name, invoice_name, invoice_names'));
-        const { data: trans } = await fetchAllPages(supabase.from('logistics_transportation').select('id, name, base_charges'));
-        const { data: locMaster } = await fetchAllPages(supabase.from('inventory_locations').select('name'));
-        const { data: wh } = await fetchAllPages(supabase.from('opening_stocks').select('location'));
-        const { data: invWh } = await fetchAllPages(supabase.from('warehouse_inventory').select('warehouse_name'));
-        const { data: rawBnk } = await fetchAllPages(supabase.from('banks').select('*'));
 
         const cust = (rawCust || []).map((c: any) => ({
           ...c,
@@ -986,7 +1022,7 @@ const NewInvoice = () => {
           availableQty: Number(t.availableQty || 0),
           boxQty: Number(t.boxQty ?? t.qty ?? 1),
           loosePcs: Number(t.loosePcs ?? 0),
-          piecesPerBox: Number(t.piecesPerBox ?? 4),
+          piecesPerBox: Number(t.piecesPerBox ?? 0),
           sqmPerBox: Number(t.sqmPerBox ?? 1.44),
           pricePerBox: Number(t.pricePerBox ?? t.rp ?? 0),
           pricePerSqm: Number(t.pricePerSqm ?? 0),
@@ -1119,7 +1155,11 @@ const NewInvoice = () => {
         fTaxPer: Yup.number().min(0).nullable()
       })
     ).test('at-least-one-item', 'Please add at least one product to the invoice', function (items) {
-      return Array.isArray(items) && items.some((i: any) => i && i.itemName && String(i.itemName).trim() !== '');
+      const hasNormal = Array.isArray(items) && items.some((i: any) => i && i.itemName && String(i.itemName).trim() !== '');
+      const hasTile = Boolean(this.parent?.showTileSection) && Array.isArray(this.parent?.tileItems) && this.parent.tileItems.some((t: any) => t && t.itemName && String(t.itemName).trim() !== '');
+      const hasReturn = Array.isArray(this.parent?.returnItems) && this.parent.returnItems.some((r: any) => r && r.itemName && String(r.itemName).trim() !== '');
+      const hasTileReturn = Boolean(this.parent?.showTileReturnSection) && Array.isArray(this.parent?.tileReturnItems) && this.parent.tileReturnItems.some((t: any) => t && t.itemName && String(t.itemName).trim() !== '');
+      return hasNormal || hasTile || hasReturn || hasTileReturn;
     }),
     returnItems: Yup.array().of(
       Yup.object().shape({
@@ -1216,7 +1256,7 @@ const NewInvoice = () => {
     if (pcsPerBox <= 1) {
       const match = String(selectedProduct.product_description || '').match(/Box:\s*(\d+)\s*pcs/i);
       if (match && Number(match[1]) > 0) pcsPerBox = Number(match[1]);
-      else pcsPerBox = 4;
+      else pcsPerBox = 0;
     }
 
     let sqmPerBox = 1.44;
@@ -1271,7 +1311,8 @@ const NewInvoice = () => {
     setFieldValue: any
   ) => {
     const item = { ...tileItems[tIdx] };
-    const pcsPerBox = Math.max(1, Number(item.piecesPerBox) || 4);
+    const pcsPerBox = Number(item.piecesPerBox || 0);
+    if (pcsPerBox <= 1) return;
     const sqmPerBox = Math.max(0.01, Number(item.sqmPerBox) || 1.44);
 
     let bQty = Number(item.boxQty || 0);
@@ -1357,7 +1398,7 @@ const NewInvoice = () => {
     if (pcsPerBox <= 1) {
       const match = String(selectedProduct.product_description || '').match(/Box:\s*(\d+)\s*pcs/i);
       if (match && Number(match[1]) > 0) pcsPerBox = Number(match[1]);
-      else pcsPerBox = 4;
+      else pcsPerBox = 0;
     }
 
     let sqmPerBox = 1.44;
@@ -1411,7 +1452,8 @@ const NewInvoice = () => {
     setFieldValue: any
   ) => {
     const item = { ...tileReturnItems[tIdx] };
-    const pcsPerBox = Math.max(1, Number(item.piecesPerBox) || 4);
+    const pcsPerBox = Number(item.piecesPerBox || 0);
+    if (pcsPerBox <= 1) return;
     const sqmPerBox = Math.max(0.01, Number(item.sqmPerBox) || 1.44);
 
     let bQty = Number(item.boxQty || 0);
@@ -1564,6 +1606,8 @@ const NewInvoice = () => {
   const executeInvoicePersistence = async (values: any, customerFinalName: string, bypassNegativeCheck: boolean = false) => {
     try {
       setLoading(true);
+      const activeWorkflowSettings = workflowSettings || await fetchWorkflowSettings();
+      const allowNegative = bypassNegativeCheck || (activeWorkflowSettings?.allow_negative_stock !== false);
       
       // STRICT VALIDATION: Block if quantity exceeds available stock across all rows
       const consumedInInvoice: Record<string, number> = {};
@@ -1585,7 +1629,7 @@ const NewInvoice = () => {
         const priorUsed = consumedInInvoice[itemKey] || 0;
         const availableForRow = Math.max(0, maxAllowed - priorUsed);
 
-        if (!bypassNegativeCheck && Number(item.qty) > availableForRow) {
+        if (!allowNegative && Number(item.qty) > availableForRow) {
           toast.error(`Insufficient stock for ${item.itemName} (Row #${i + 1}). Max Available: ${availableForRow.toLocaleString()}, Requested: ${Number(item.qty).toLocaleString()}`);
           setLoading(false);
           return;
@@ -1603,7 +1647,12 @@ const NewInvoice = () => {
         const tItem = validTileItems[i];
         const wh = String(tItem.warehouse || values.dispatchWarehouse || 'Main Warehouse').trim().toLowerCase();
         const itemKey = `${String(tItem.skuCode || tItem.itemName).trim().toLowerCase()}_${wh}`;
-        const pcsPerBox = Math.max(1, Number(tItem.piecesPerBox) || 4);
+        const pcsPerBox = Number(tItem.piecesPerBox || 0);
+        if (pcsPerBox <= 1) {
+          toast.error(`Missing pieces_per_box for tile "${tItem.itemName || ''}".`);
+          setLoading(false);
+          return;
+        }
         const reqPcs = (Number(tItem.boxQty || 0) * pcsPerBox) + Number(tItem.loosePcs || 0);
 
         let maxAllowedPcs = Math.round(Number(tItem.availableQty || 0) * pcsPerBox);
@@ -1621,7 +1670,7 @@ const NewInvoice = () => {
         const priorUsed = consumedInInvoice[itemKey] || 0;
         const availableForRowPcs = Math.max(0, maxAllowedPcs - priorUsed);
 
-        if (!bypassNegativeCheck && reqPcs > availableForRowPcs) {
+        if (!allowNegative && reqPcs > availableForRowPcs) {
           const avBoxes = Math.floor(availableForRowPcs / pcsPerBox);
           const avLoose = availableForRowPcs % pcsPerBox;
           toast.error(`Insufficient tile stock for ${tItem.itemName} (Tile Row #${i + 1}). Max Available: ${avBoxes} Boxes${avLoose > 0 ? ` + ${avLoose} Pcs` : ''} (${availableForRowPcs} Pcs total).`);
@@ -1650,7 +1699,7 @@ const NewInvoice = () => {
       const tileTotalVal = validTileItems.reduce((acc: number, t: any) => acc + Number(t.totalAmount || 0), 0);
 
       const convertedTileItems = validTileItems.map((t: any) => {
-        const pcsPerBox = Math.max(1, Number(t.piecesPerBox) || 4);
+        const pcsPerBox = Number(t.piecesPerBox || 0);
         const bQty = Number(t.boxQty || 0);
         const lPcs = Number(t.loosePcs || 0);
         const totalPcs = (bQty * pcsPerBox) + lPcs;
@@ -1712,7 +1761,6 @@ const NewInvoice = () => {
       }
 
       // ── STRICT NEGATIVE STOCK ENFORCEMENT (WHEN ALLOW_NEGATIVE_STOCK IS DISABLED) ──
-      const activeWorkflowSettings = workflowSettings || await fetchWorkflowSettings();
       if (activeWorkflowSettings && activeWorkflowSettings.allow_negative_stock === false) {
         const stockDataset = await fetchStockDataset();
         const requestedPerProd: Record<string, { qty: number; name: string; code: string; wh: string }> = {};
@@ -1906,7 +1954,7 @@ const NewInvoice = () => {
           if (matchedProd) {
             const isTile = Boolean(String(matchedProd.category || '').toLowerCase().includes('tile'));
             let pcsPerBox = Number(matchedProd.pieces_per_box || matchedProd.pcs_per_box || matchedProd.pieces_per_packing || 1);
-            if (isTile && pcsPerBox <= 1) pcsPerBox = 4;
+            // no hardcoded 4 fallback
             if (pcsPerBox > 1) {
               const totalPcs = Math.round(qty * pcsPerBox);
               const b = Math.floor(totalPcs / pcsPerBox);
@@ -2305,7 +2353,7 @@ const NewInvoice = () => {
       // ── AUTO-SYNC SALES RETURN RECORD (FOR IN-INVOICE RETURN / EXCHANGE) ──
       try {
         const convertedTileReturnItems = validTileReturnItems.map((t: any) => {
-          const pcsPerBox = Math.max(1, Number(t.piecesPerBox) || 4);
+          const pcsPerBox = Number(t.piecesPerBox || 0);
           const bQty = Number(t.boxQty || 0);
           const lPcs = Number(t.loosePcs || 0);
           const totalPcs = (bQty * pcsPerBox) + lPcs;
@@ -3151,6 +3199,7 @@ const NewInvoice = () => {
 
             return (
               <Form className="space-y-6">
+                <FormikErrorToast />
                 <InvoiceHeader
                   values={values}
                   errors={errors}
@@ -3177,7 +3226,6 @@ const NewInvoice = () => {
                   fetchCustomerPastSales={fetchCustomerPastSales}
                   handleOpenQuickCustomerModal={handleOpenQuickCustomerModal}
                   warehousesList={warehousesList}
-                  hasTileProducts={catalogHasTileProducts(productsList)}
                   handleChange={handleChange}
                   setFieldValue={setFieldValue}
                 />
