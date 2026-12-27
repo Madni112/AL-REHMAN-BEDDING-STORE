@@ -782,11 +782,12 @@ const NewInvoice = () => {
         if (prod) setProductsList(prod);
         if (sm) setSalesmenList(sm);
         if (!editData) {
-          const { data: invNums } = await supabase
-            .from('sales_invoices')
-            .select('id, invoice_no')
-            .order('id', { ascending: false })
-            .limit(200);
+          const { data: invNums } = await fetchAllPages(
+            supabase
+              .from('sales_invoices')
+              .select('invoice_no')
+              .ilike('invoice_no', 'INV-%')
+          );
           let maxInvNum = 0;
           (invNums || []).forEach((row: any) => {
             const m = String(row.invoice_no || '').trim().match(/^INV-(\d+)$/i);
