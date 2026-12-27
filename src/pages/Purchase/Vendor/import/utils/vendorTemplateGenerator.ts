@@ -27,6 +27,8 @@ export const VENDOR_TEMPLATE_ROWS: (string | number)[][] = [
     'City *',
     'Area',
     'Business / Factory Physical Address',
+    'NTN / STRN',
+    'Credit Terms',
   ],
   [
     'Al-Karam Textile Mills',
@@ -41,6 +43,8 @@ export const VENDOR_TEMPLATE_ROWS: (string | number)[][] = [
     'Karachi',
     'SITE Area',
     'Plot # 45, Industrial Zone, SITE',
+    '1234567-8',
+    '30 Days Net',
   ],
   [
     'Gul Ahmed Bedding & Fabrics',
@@ -55,14 +59,16 @@ export const VENDOR_TEMPLATE_ROWS: (string | number)[][] = [
     'Karachi',
     'Landhi Industrial',
     'Sector 12, Landhi Industrial Area',
+    '',
+    'Cash / Advance',
   ],
 ];
 
 export const handleDownloadVendorTemplate = () => {
   const ws = XLSX.utils.aoa_to_sheet(VENDOR_TEMPLATE_ROWS);
 
-  // Force text format on Account Code (col 1), Ledger Page # (col 2), Mobile (col 6), Office Phone (col 8)
-  const textCols = [1, 2, 6, 8];
+  // Force text format on Account Code (col 1), Ledger Page # (col 2), Mobile (col 6), Office Phone (col 8), NTN/STRN (col 12)
+  const textCols = [1, 2, 6, 8, 12];
   for (let r = 1; r < VENDOR_TEMPLATE_ROWS.length; r++) {
     for (const c of textCols) {
       const ref = XLSX.utils.encode_cell({ r, c });
@@ -86,6 +92,8 @@ export const handleDownloadVendorTemplate = () => {
     { wch: 16 },
     { wch: 20 },
     { wch: 34 },
+    { wch: 18 },
+    { wch: 18 },
   ];
 
   const wb = XLSX.utils.book_new();

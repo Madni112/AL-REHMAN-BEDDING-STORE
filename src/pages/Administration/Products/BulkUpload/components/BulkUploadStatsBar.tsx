@@ -8,7 +8,6 @@ import {
 } from 'react-icons/md';
 
 interface BulkUploadStatsBarProps {
-  activeTab: 'OTHER' | 'TILES';
   fileName: string | null;
   metrics: {
     total: number;
@@ -31,7 +30,6 @@ interface BulkUploadStatsBarProps {
 }
 
 export const BulkUploadStatsBar: React.FC<BulkUploadStatsBarProps> = ({
-  activeTab,
   fileName,
   metrics,
   activeFilterTab,
@@ -52,7 +50,7 @@ export const BulkUploadStatsBar: React.FC<BulkUploadStatsBarProps> = ({
         {/* Total In Current Tab */}
         <div className="bg-white dark:bg-boxdark p-4 rounded-2xl border border-stroke dark:border-strokedark shadow-2xs">
           <span className="text-[10px] text-slate-400 font-bold uppercase tracking-wider block">
-            {activeTab === 'TILES' ? 'Tiles In Tab' : 'Others In Tab'}
+            Total Rows
           </span>
           <div className="text-2xl font-black text-black dark:text-white mt-1">
             {metrics.total.toLocaleString()}

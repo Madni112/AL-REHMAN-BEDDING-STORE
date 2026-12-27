@@ -13,17 +13,10 @@ export interface ProcessedRow {
   retailPrice: number;
   uom: string;
   minimumStock: number;
-  // Tile-specific attributes
-  print?: string;
-  tileWidth?: number;
-  tileHeight?: number;
-  piecesPerBox?: number;
-  sqMPerPiece?: number;
-  sqMPerBox?: number;
-  purchasePerSqM?: number;
-  salePerSqM?: number;
-  profitPerBox?: number;
-  profitMarginPercent?: string;
+  // Loose sales attributes
+  allowLooseSales: boolean;
+  looseUom?: string;
+  looseConversionRatio?: number;
   // Status
   status: DuplicateStatus;
   statusReason: string;

@@ -5,7 +5,6 @@ import {
   MdCloudUpload,
 } from 'react-icons/md';
 import Spinner from '../../../../../ui/Spinner';
-import { ProcessedRow } from '../types/bulkUploadTypes';
 
 interface BulkUploadConfirmationDockProps {
   uploadMode: 'SKIP_DUPLICATES' | 'UPDATE_EXISTING';
@@ -19,11 +18,6 @@ interface BulkUploadConfirmationDockProps {
   };
   handleExecuteUpload: () => void;
   uploadProgress: { current: number; total: number; stage: string } | null;
-  activeTab: 'OTHER' | 'TILES';
-  isMixedFile: boolean;
-  handleExecuteUploadBoth: () => void;
-  otherRows: ProcessedRow[];
-  tileRows: ProcessedRow[];
 }
 
 export const BulkUploadConfirmationDock: React.FC<BulkUploadConfirmationDockProps> = ({
@@ -36,11 +30,6 @@ export const BulkUploadConfirmationDock: React.FC<BulkUploadConfirmationDockProp
   metrics,
   handleExecuteUpload,
   uploadProgress,
-  activeTab,
-  isMixedFile,
-  handleExecuteUploadBoth,
-  otherRows,
-  tileRows,
 }) => {
   return (
     <div className="bg-white dark:bg-boxdark p-5 rounded-3xl border border-stroke dark:border-strokedark shadow-md flex flex-col md:flex-row md:items-center justify-between gap-4">
@@ -48,7 +37,7 @@ export const BulkUploadConfirmationDock: React.FC<BulkUploadConfirmationDockProp
         <h4 className="text-sm font-bold text-black dark:text-white flex items-center gap-2">
           <MdTune className="text-emerald-600 text-base" /> Duplicate Handling Strategy:
         </h4>
-        <div className="flex flex-wrap items-center gap-4 text-xs">
+        <div className="flex flex-wrap items-center gap-4 text-xs text-slate-700 dark:text-slate-200">
           <label className="flex items-center gap-1.5 cursor-pointer">
             <input
               type="radio"
@@ -86,11 +75,11 @@ export const BulkUploadConfirmationDock: React.FC<BulkUploadConfirmationDockProp
             />
             <span className="flex items-center gap-1.5">
               <MdCategory className="text-emerald-600 text-sm" />
-              <span>Auto-create missing Categories, Subcategories, Brands & Prints in master lists</span>
+              <span>Auto-create missing Categories, Subcategories & Brands in master lists</span>
             </span>
           </label>
           <p className="text-[11px] text-slate-400 dark:text-slate-500 pl-5">
-            Builds the 3-level tree (Parent Category → Sub Category → Category/Size) and registers Brands & Prints so dropdowns stay fully synchronized.
+            Builds the 3-level tree (Parent Category → Sub Category → Category) and registers Brands so dropdowns stay fully synchronized.
           </p>
         </div>
       </div>
@@ -104,7 +93,6 @@ export const BulkUploadConfirmationDock: React.FC<BulkUploadConfirmationDockProp
           Cancel & Clear
         </button>
 
-        {/* Upload current tab */}
         <button
           type="button"
           disabled={loading || metrics.selectedCount === 0}
@@ -119,23 +107,10 @@ export const BulkUploadConfirmationDock: React.FC<BulkUploadConfirmationDockProp
           ) : (
             <>
               <MdCloudUpload className="text-base" />
-              <span>Upload {metrics.selectedCount} {activeTab === 'TILES' ? 'Tile' : 'Other'} Products</span>
+              <span>Upload {metrics.selectedCount} Products</span>
             </>
           )}
         </button>
-
-        {/* Upload both tabs if mixed file */}
-        {isMixedFile && (
-          <button
-            type="button"
-            disabled={loading}
-            onClick={handleExecuteUploadBoth}
-            className="px-5 py-2.5 text-xs font-bold text-white bg-slate-900 hover:bg-slate-800 dark:bg-slate-700 dark:hover:bg-slate-600 active:scale-95 rounded-xl shadow-md transition flex items-center gap-2 cursor-pointer"
-          >
-            <MdCloudUpload className="text-base text-emerald-400" />
-            <span>Upload Both Tabs ({otherRows.length + tileRows.length} Total)</span>
-          </button>
-        )}
       </div>
     </div>
   );

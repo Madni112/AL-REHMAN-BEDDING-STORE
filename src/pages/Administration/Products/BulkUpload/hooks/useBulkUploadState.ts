@@ -1,9 +1,8 @@
 import { useState, useMemo, useEffect } from 'react';
 import { supabase } from '../../../../../Context/supabaseClient';
-import { DuplicateStatus, ProcessedRow } from '../types/bulkUploadTypes';
+import { ProcessedRow } from '../types/bulkUploadTypes';
 
 export const useBulkUploadState = () => {
-  const [activeTab, setActiveTab] = useState<'OTHER' | 'TILES'>('OTHER');
   const [fileName, setFileName] = useState<string | null>(null);
   const [analyzing, setAnalyzing] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -12,10 +11,8 @@ export const useBulkUploadState = () => {
   const [autoCreateMasters, setAutoCreateMasters] = useState(true);
   const [existingCategories, setExistingCategories] = useState<any[]>([]);
   const [existingBrands, setExistingBrands] = useState<any[]>([]);
-  const [existingPrints, setExistingPrints] = useState<any[]>([]);
 
-  const [otherRows, setOtherRows] = useState<ProcessedRow[]>([]);
-  const [tileRows, setTileRows] = useState<ProcessedRow[]>([]);
+  const [processedRows, setProcessedRows] = useState<ProcessedRow[]>([]);
 
   const [activeFilterTab, setActiveFilterTab] = useState<'ALL' | 'READY' | 'FILE_DUP' | 'DB_DUP' | 'INVALID'>('ALL');
   const [searchTerm, setSearchTerm] = useState('');
@@ -37,7 +34,6 @@ export const useBulkUploadState = () => {
   const [selectedBatchForView, setSelectedBatchForView] = useState<any | null>(null);
   const [modalItemSearch, setModalItemSearch] = useState('');
   const [modalPage, setModalPage] = useState(1);
-  const [historyTab, setHistoryTab] = useState<'ALL' | 'OTHER' | 'TILES'>('ALL');
 
   const fetchUploadBatches = async () => {
     setBatchesLoading(true);
@@ -62,48 +58,30 @@ export const useBulkUploadState = () => {
     fetchUploadBatches();
   }, []);
 
-  const processedRows = useMemo(() => {
-    return activeTab === 'TILES' ? tileRows : otherRows;
-  }, [activeTab, tileRows, otherRows]);
-
-  const setProcessedRows = (updater: React.SetStateAction<ProcessedRow[]>) => {
-    if (activeTab === 'TILES') {
-      setTileRows(updater);
-    } else {
-      setOtherRows(updater);
-    }
-  };
-
-  const hasFileLoaded = otherRows.length > 0 || tileRows.length > 0;
-  const isMixedFile = otherRows.length > 0 && tileRows.length > 0;
+  const hasFileLoaded = processedRows.length > 0;
 
   const currentTabBatches = useMemo(() => {
     return uploadBatches.filter((b: any) => {
-      const bType = String(b.details?.batch_type || 'OTHER').toUpperCase();
-      if (historyTab !== 'ALL' && bType !== historyTab) return false;
       if (!batchSearchTerm) return true;
       const s = batchSearchTerm.toLowerCase();
       const fName = String(b.details?.file_name || '').toLowerCase();
       const by = String(b.performed_by || '').toLowerCase();
       return fName.includes(s) || by.includes(s);
     });
-  }, [uploadBatches, historyTab, batchSearchTerm]);
+  }, [uploadBatches, batchSearchTerm]);
 
   const pendingMasters = useMemo(() => {
     const parentSet = new Set<string>();
     const subSet = new Set<string>();
     const catSet = new Set<string>();
     const brandSet = new Set<string>();
-    const printSet = new Set<string>();
 
-    const allRows = [...otherRows, ...tileRows];
-    if (allRows.length === 0) {
-      return { parents: [], subs: [], cats: [], brands: [], prints: [], total: 0 };
+    if (processedRows.length === 0) {
+      return { parents: [], subs: [], cats: [], brands: [], total: 0 };
     }
 
     const dbParentMap = new Map<string, any>();
     const dbSubMap = new Map<string, any>();
-    const dbCatMap = new Map<string, any>();
 
     (existingCategories || []).forEach((c: any) => {
       const cName = String(c.name || '').trim().toLowerCase();
@@ -122,25 +100,13 @@ export const useBulkUploadState = () => {
       }
     });
 
-    (existingCategories || []).forEach((c: any) => {
-      const cName = String(c.name || '').trim().toLowerCase();
-      if (c.parent_id !== null && c.parent_id !== undefined) {
-        const isParentSub = Array.from(dbSubMap.values()).some((s: any) => s.id === c.parent_id);
-        if (isParentSub) {
-          dbCatMap.set(`${c.parent_id}:::${cName}`, c);
-        }
-      }
-    });
-
     const dbBrandSet = new Set((existingBrands || []).map((b: any) => String(b.name || '').trim().toLowerCase()));
-    const dbPrintSet = new Set((existingPrints || []).map((p: any) => String(p.name || '').trim().toLowerCase()));
 
-    allRows.forEach((r) => {
+    processedRows.forEach((r) => {
       const p = (r.parentCat || '').trim();
       const s = (r.subCategory || '').trim();
       const c = (r.category || '').trim();
       const b = (r.brand || '').trim();
-      const pr = (r.print || '').trim();
 
       if (p && !dbParentMap.has(p.toLowerCase())) {
         parentSet.add(p);
@@ -158,9 +124,6 @@ export const useBulkUploadState = () => {
       if (b && !dbBrandSet.has(b.toLowerCase())) {
         brandSet.add(b);
       }
-      if (pr && !dbPrintSet.has(pr.toLowerCase())) {
-        printSet.add(pr);
-      }
     });
 
     return {
@@ -168,10 +131,9 @@ export const useBulkUploadState = () => {
       subs: Array.from(subSet),
       cats: Array.from(catSet),
       brands: Array.from(brandSet),
-      prints: Array.from(printSet),
-      total: parentSet.size + subSet.size + brandSet.size + printSet.size,
+      total: parentSet.size + subSet.size + brandSet.size,
     };
-  }, [otherRows, tileRows, existingCategories, existingBrands, existingPrints]);
+  }, [processedRows, existingCategories, existingBrands]);
 
   const masterLookup = useMemo(() => {
     const parentSet = new Set<string>();
@@ -213,10 +175,6 @@ export const useBulkUploadState = () => {
       (existingBrands || []).map((b: any) => String(b.name || '').trim().toLowerCase())
     );
 
-    const printSet = new Set(
-      (existingPrints || []).map((p: any) => String(p.name || '').trim().toLowerCase())
-    );
-
     return {
       isParentExists: (name?: string) => {
         if (!name || !name.trim()) return false;
@@ -240,16 +198,10 @@ export const useBulkUploadState = () => {
         if (!brandName || !brandName.trim()) return false;
         return brandSet.has(brandName.trim().toLowerCase());
       },
-      isPrintExists: (printName?: string) => {
-        if (!printName || !printName.trim()) return false;
-        return printSet.has(printName.trim().toLowerCase());
-      },
     };
-  }, [existingCategories, existingBrands, existingPrints]);
+  }, [existingCategories, existingBrands]);
 
   return {
-    activeTab,
-    setActiveTab,
     fileName,
     setFileName,
     analyzing,
@@ -264,12 +216,8 @@ export const useBulkUploadState = () => {
     setExistingCategories,
     existingBrands,
     setExistingBrands,
-    existingPrints,
-    setExistingPrints,
-    otherRows,
-    setOtherRows,
-    tileRows,
-    setTileRows,
+    processedRows,
+    setProcessedRows,
     activeFilterTab,
     setActiveFilterTab,
     searchTerm,
@@ -291,12 +239,7 @@ export const useBulkUploadState = () => {
     setModalItemSearch,
     modalPage,
     setModalPage,
-    historyTab,
-    setHistoryTab,
-    processedRows,
-    setProcessedRows,
     hasFileLoaded,
-    isMixedFile,
     currentTabBatches,
     pendingMasters,
     masterLookup,

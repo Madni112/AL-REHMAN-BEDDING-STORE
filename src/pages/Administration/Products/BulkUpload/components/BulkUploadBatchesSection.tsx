@@ -13,8 +13,6 @@ interface BulkUploadBatchesSectionProps {
   uploadBatches: any[];
   currentTabBatches: any[];
   batchesLoading: boolean;
-  historyTab: 'ALL' | 'OTHER' | 'TILES';
-  setHistoryTab: (tab: 'ALL' | 'OTHER' | 'TILES') => void;
   batchSearchTerm: string;
   setBatchSearchTerm: (term: string) => void;
   fetchUploadBatches: () => void;
@@ -28,8 +26,6 @@ export const BulkUploadBatchesSection: React.FC<BulkUploadBatchesSectionProps> =
   uploadBatches,
   currentTabBatches,
   batchesLoading,
-  historyTab,
-  setHistoryTab,
   batchSearchTerm,
   setBatchSearchTerm,
   fetchUploadBatches,
@@ -45,6 +41,9 @@ export const BulkUploadBatchesSection: React.FC<BulkUploadBatchesSectionProps> =
           <h3 className="text-base font-black text-black dark:text-white flex items-center gap-2">
             <MdHistory className="text-emerald-600 text-xl" />
             <span>Recent Upload History</span>
+            <span className="px-2 py-0.5 rounded-full text-[10px] bg-slate-100 dark:bg-meta-4 text-slate-700 dark:text-slate-200 font-bold">
+              {uploadBatches.length}
+            </span>
           </h3>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
             Click any upload batch to view the exact items and prices uploaded.
@@ -52,51 +51,6 @@ export const BulkUploadBatchesSection: React.FC<BulkUploadBatchesSectionProps> =
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
-          {/* Catalog Filter Tabs */}
-          <div className="flex items-center p-1 bg-slate-100 dark:bg-meta-4/60 rounded-xl border border-stroke dark:border-strokedark">
-            <button
-              type="button"
-              onClick={() => setHistoryTab('ALL')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer flex items-center gap-1.5 ${
-                historyTab === 'ALL'
-                  ? 'bg-white dark:bg-boxdark text-emerald-600 dark:text-emerald-400 shadow-xs'
-                  : 'text-slate-600 dark:text-slate-400 hover:text-black dark:hover:text-white'
-              }`}
-            >
-              <span>All Uploads</span>
-              <span className="px-1.5 py-0.2 rounded-full text-[10px] bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200 font-bold">
-                {uploadBatches.length}
-              </span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setHistoryTab('OTHER')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer flex items-center gap-1.5 ${
-                historyTab === 'OTHER'
-                  ? 'bg-white dark:bg-boxdark text-emerald-600 dark:text-emerald-400 shadow-xs'
-                  : 'text-slate-600 dark:text-slate-400 hover:text-black dark:hover:text-white'
-              }`}
-            >
-              <span>Other Products</span>
-              <span className="px-1.5 py-0.2 rounded-full text-[10px] bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200 font-bold">
-                {uploadBatches.filter(b => (b.details?.batch_type || 'OTHER').toUpperCase() === 'OTHER').length}
-              </span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setHistoryTab('TILES')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer flex items-center gap-1.5 ${
-                historyTab === 'TILES'
-                  ? 'bg-white dark:bg-boxdark text-emerald-600 dark:text-emerald-400 shadow-xs'
-                  : 'text-slate-600 dark:text-slate-400 hover:text-black dark:hover:text-white'
-              }`}
-            >
-              <span>Tile Products</span>
-              <span className="px-1.5 py-0.2 rounded-full text-[10px] bg-purple-100 text-purple-700 dark:bg-purple-900/60 dark:text-purple-300 font-bold">
-                {uploadBatches.filter(b => (b.details?.batch_type || '').toUpperCase() === 'TILES').length}
-              </span>
-            </button>
-          </div>
 
           <div className="flex items-center gap-2">
             <div className="relative">
@@ -143,7 +97,7 @@ export const BulkUploadBatchesSection: React.FC<BulkUploadBatchesSectionProps> =
             ) : currentTabBatches.length === 0 ? (
               <tr>
                 <td colSpan={8} className="py-8 text-center text-slate-400 italic font-semibold text-xs">
-                  No upload batches recorded under {historyTab === 'ALL' ? 'any catalog' : historyTab === 'TILES' ? 'Tile Products' : 'Other Products'}.
+                  No upload batches recorded yet.
                 </td>
               </tr>
             ) : (
@@ -153,7 +107,6 @@ export const BulkUploadBatchesSection: React.FC<BulkUploadBatchesSectionProps> =
                 const total = details.total_rows || items.length || 0;
                 const newCount = details.inserted_count ?? 0;
                 const upCount = details.updated_count ?? 0;
-                const isTile = String(details.batch_type || 'OTHER').toUpperCase() === 'TILES';
 
                 return (
                   <tr
@@ -165,12 +118,8 @@ export const BulkUploadBatchesSection: React.FC<BulkUploadBatchesSectionProps> =
                       {formatUploadDate(batch.created_at || details.uploaded_at)}
                     </td>
                     <td className="py-3 px-4 text-center">
-                      <span className={`inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold ${
-                        isTile
-                          ? 'bg-purple-100 text-purple-800 dark:bg-purple-950/60 dark:text-purple-300 border border-purple-200 dark:border-purple-800'
-                          : 'bg-teal-50 text-teal-800 dark:bg-teal-950/60 dark:text-teal-300 border border-teal-200 dark:border-teal-800'
-                      }`}>
-                        {isTile ? 'Tiles' : 'Other'}
+                      <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold bg-teal-50 text-teal-800 dark:bg-teal-950/60 dark:text-teal-300 border border-teal-200 dark:border-teal-800">
+                        Catalog
                       </span>
                     </td>
                     <td className="py-3 px-4 font-bold text-slate-900 dark:text-white flex items-center gap-1.5">

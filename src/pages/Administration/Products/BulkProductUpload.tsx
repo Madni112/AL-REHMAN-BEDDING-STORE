@@ -8,8 +8,6 @@ import {
   MdCloudUpload,
   MdRefresh,
   MdArrowBack,
-  MdLayers,
-  MdSquareFoot,
 } from 'react-icons/md';
 
 import { DuplicateStatus, ProcessedRow } from './BulkUpload/types/bulkUploadTypes';
@@ -19,8 +17,7 @@ import {
   exportFilteredRows,
   syncMasterHierarchy,
   executeRowsUpload,
-  downloadOtherTemplate,
-  downloadTileTemplate,
+  downloadProductTemplate,
 } from './BulkUpload/services/bulkUploadService';
 
 import { BulkUploadDropzone } from './BulkUpload/components/BulkUploadDropzone';
@@ -40,8 +37,6 @@ const BulkProductUpload: React.FC = () => {
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const {
-    activeTab,
-    setActiveTab,
     fileName,
     setFileName,
     analyzing,
@@ -54,11 +49,6 @@ const BulkProductUpload: React.FC = () => {
     setAutoCreateMasters,
     setExistingCategories,
     setExistingBrands,
-    setExistingPrints,
-    otherRows,
-    setOtherRows,
-    tileRows,
-    setTileRows,
     activeFilterTab,
     setActiveFilterTab,
     searchTerm,
@@ -80,12 +70,9 @@ const BulkProductUpload: React.FC = () => {
     setModalItemSearch,
     modalPage,
     setModalPage,
-    historyTab,
-    setHistoryTab,
     processedRows,
     setProcessedRows,
     hasFileLoaded,
-    isMixedFile,
     currentTabBatches,
     pendingMasters,
     masterLookup,
@@ -115,21 +102,9 @@ const BulkProductUpload: React.FC = () => {
     }
   };
 
-  const handleTabChange = (tab: 'OTHER' | 'TILES') => {
-    setActiveTab(tab);
-    setCurrentPage(1);
-    setActiveFilterTab('ALL');
-    setSearchTerm('');
-  };
-
-  const handleDownloadOtherTemplate = () => {
-    downloadOtherTemplate();
-    toast.success('Downloaded Other Products Excel template!');
-  };
-
-  const handleDownloadTileTemplate = () => {
-    downloadTileTemplate();
-    toast.success('Downloaded Tile Products Excel template!');
+  const handleDownloadTemplate = () => {
+    downloadProductTemplate();
+    toast.success('Downloaded Products Excel template!');
   };
 
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -142,27 +117,18 @@ const BulkProductUpload: React.FC = () => {
 
     try {
       const result = await parseExcelFile(file);
-      setOtherRows(result.otherRows);
-      setTileRows(result.tileRows);
+      setProcessedRows(result.rows);
       setExistingCategories(result.existingCategories);
       setExistingBrands(result.existingBrands);
-      setExistingPrints(result.existingPrints);
+      setCurrentPage(1);
+      setActiveFilterTab('ALL');
 
-      const totalParsed = result.otherRows.length + result.tileRows.length;
-      if (totalParsed === 0) {
+      if (result.rows.length === 0) {
         toast.error('The selected file contains no readable product rows.');
         return;
       }
 
-      if (result.tileRows.length > 0 && result.otherRows.length === 0) {
-        setActiveTab('TILES');
-      } else if (result.otherRows.length > 0 && result.tileRows.length === 0) {
-        setActiveTab('OTHER');
-      }
-
-      toast.success(
-        `Parsed ${totalParsed} items (${result.tileRows.length} Tiles, ${result.otherRows.length} Other Products)`
-      );
+      toast.success(`Parsed ${result.rows.length} product rows`);
     } catch (err: any) {
       console.error('File parsing error:', err);
       toast.error('Failed to parse file: ' + (err.message || 'Unknown error'));
@@ -171,18 +137,16 @@ const BulkProductUpload: React.FC = () => {
     }
   };
 
-  // Metrics for current tab
   const metrics = useMemo(() => {
     const total = processedRows.length;
     const ready = processedRows.filter(r => r.status === 'ready').length;
     const fileDup = processedRows.filter(r => r.status === 'duplicate_in_file').length;
     const dbDup = processedRows.filter(r => r.status === 'duplicate_in_db').length;
     const invalid = processedRows.filter(r => r.status === 'invalid').length;
-    const selected = processedRows.filter(r => r.selected).length;
-    return { total, ready, fileDup, dbDup, invalid, selected };
+    const selectedCount = processedRows.filter(r => r.selected).length;
+    return { total, ready, fileDup, dbDup, invalid, selectedCount };
   }, [processedRows]);
 
-  // Filtered rows for current tab
   const filteredRows = useMemo(() => {
     return processedRows.filter(r => {
       if (activeFilterTab === 'READY' && r.status !== 'ready') return false;
@@ -197,22 +161,19 @@ const BulkProductUpload: React.FC = () => {
         const inCat = (r.category || '').toLowerCase().includes(query);
         const inParent = (r.parentCat || '').toLowerCase().includes(query);
         const inBrand = (r.brand || '').toLowerCase().includes(query);
-        const inPrint = (r.print || '').toLowerCase().includes(query);
-        if (!inCode && !inName && !inCat && !inParent && !inBrand && !inPrint) return false;
+        if (!inCode && !inName && !inCat && !inParent && !inBrand) return false;
       }
 
       return true;
     });
   }, [processedRows, activeFilterTab, searchTerm]);
 
-  // Paginated Rows
   const totalPages = Math.ceil(filteredRows.length / pageSize) || 1;
   const paginatedRows = useMemo(() => {
     const start = (currentPage - 1) * pageSize;
     return filteredRows.slice(start, start + pageSize);
   }, [filteredRows, currentPage, pageSize]);
 
-  // Row selection handlers
   const toggleRowSelect = (id: string) => {
     setProcessedRows(prev =>
       prev.map(r => (r.id === id ? { ...r, selected: !r.selected } : r))
@@ -238,7 +199,9 @@ const BulkProductUpload: React.FC = () => {
   };
 
   const removeAllDuplicates = () => {
-    const dupsCount = processedRows.filter(r => r.status === 'duplicate_in_file' || r.status === 'duplicate_in_db').length;
+    const dupsCount = processedRows.filter(
+      r => r.status === 'duplicate_in_file' || r.status === 'duplicate_in_db'
+    ).length;
     if (dupsCount === 0) {
       toast('No duplicate rows to remove.');
       return;
@@ -257,14 +220,14 @@ const BulkProductUpload: React.FC = () => {
     toast.success(`Removed ${count} rejected rows from the list.`);
   };
 
-  const handleExportFiltered = (type: 'ALL' | 'DUPLICATES' | 'REJECTED' = 'DUPLICATES') => {
+  const handleExportFiltered = (type: 'DUPLICATES' | 'REJECTED') => {
     let rowsToExport: ProcessedRow[] = [];
     if (type === 'DUPLICATES') {
-      rowsToExport = processedRows.filter(r => r.status === 'duplicate_in_file' || r.status === 'duplicate_in_db');
-    } else if (type === 'REJECTED') {
-      rowsToExport = processedRows.filter(r => r.status === 'invalid');
+      rowsToExport = processedRows.filter(
+        r => r.status === 'duplicate_in_file' || r.status === 'duplicate_in_db'
+      );
     } else {
-      rowsToExport = filteredRows;
+      rowsToExport = processedRows.filter(r => r.status === 'invalid');
     }
 
     if (rowsToExport.length === 0) {
@@ -278,7 +241,9 @@ const BulkProductUpload: React.FC = () => {
 
   const handleExecuteUpload = async () => {
     const rowsToProcess = processedRows.filter(
-      r => (r.status === 'ready' && r.selected) || (uploadMode === 'UPDATE_EXISTING' && r.status === 'duplicate_in_db' && r.selected)
+      r =>
+        (r.status === 'ready' && r.selected) ||
+        (uploadMode === 'UPDATE_EXISTING' && r.status === 'duplicate_in_db' && r.selected)
     );
 
     if (rowsToProcess.length === 0) {
@@ -291,18 +256,26 @@ const BulkProductUpload: React.FC = () => {
 
     try {
       if (autoCreateMasters) {
-        setUploadProgress({ current: 0, total: rowsToProcess.length, stage: 'Auto-syncing master categories, brands & prints...' });
+        setUploadProgress({
+          current: 0,
+          total: rowsToProcess.length,
+          stage: 'Auto-syncing master categories & brands...',
+        });
         const syncRes = await syncMasterHierarchy(rowsToProcess);
         mastersCreated = syncRes.totalCreated;
         if (mastersCreated > 0) {
           toast.success(
-            `Master Data: Created ${syncRes.createdParents} Parents, ${syncRes.createdSubs} Subs, ${syncRes.createdCats} Sizes, ${syncRes.createdBrands} Brands, ${syncRes.createdPrints} Prints in database!`
+            `Master Data: Created ${syncRes.createdParents} Parents, ${syncRes.createdSubs} Subs, ${syncRes.createdCats} Categories, ${syncRes.createdBrands} Brands in database!`
           );
         }
       }
 
-      setUploadProgress({ current: 0, total: rowsToProcess.length, stage: `Uploading ${rowsToProcess.length} products to database...` });
-      const { inserted, updated } = await executeRowsUpload(processedRows, activeTab, uploadMode);
+      setUploadProgress({
+        current: 0,
+        total: rowsToProcess.length,
+        stage: `Uploading ${rowsToProcess.length} products to database...`,
+      });
+      const { inserted, updated } = await executeRowsUpload(processedRows, uploadMode);
 
       const skipped = processedRows.length - (inserted + updated);
       setUploadResult({
@@ -313,15 +286,14 @@ const BulkProductUpload: React.FC = () => {
         mastersCount: mastersCreated,
       });
 
-      // Audit log batch
       try {
         await logActivity({
           action: 'BULK_UPLOAD',
           tableName: 'products',
           performedBy: userName || userEmail || 'Super Admin',
           details: {
-            batch_type: activeTab,
-            file_name: fileName || `${activeTab.toLowerCase()}_bulk_upload.xlsx`,
+            batch_type: 'STANDARD',
+            file_name: fileName || 'products_bulk_upload.xlsx',
             total_rows: rowsToProcess.length,
             inserted_count: inserted,
             updated_count: updated,
@@ -335,18 +307,15 @@ const BulkProductUpload: React.FC = () => {
               brand: r.brand || '',
               purchasePrice: r.purchasePrice || 0,
               retailPrice: r.retailPrice || 0,
-              uom: r.uom || (activeTab === 'TILES' ? 'BOX' : 'PCS'),
+              uom: r.uom || 'PCS',
               minimumStock: r.minimumStock || 0,
+              allowLooseSales: r.allowLooseSales,
+              looseUom: r.looseUom || '',
+              looseConversionRatio: r.looseConversionRatio ?? null,
               status: r.status === 'ready' ? 'New Added' : 'Updated',
-              ...(activeTab === 'TILES' ? {
-                print: r.print || '',
-                tileWidth: r.tileWidth,
-                tileHeight: r.tileHeight,
-                piecesPerBox: r.piecesPerBox
-              } : {})
             })),
-            uploaded_at: new Date().toISOString()
-          }
+            uploaded_at: new Date().toISOString(),
+          },
         });
         fetchUploadBatches();
       } catch (logErr) {
@@ -364,132 +333,8 @@ const BulkProductUpload: React.FC = () => {
     }
   };
 
-  const handleExecuteUploadBoth = async () => {
-    const otherSelected = otherRows.filter(r => (r.status === 'ready' && r.selected) || (uploadMode === 'UPDATE_EXISTING' && r.status === 'duplicate_in_db' && r.selected));
-    const tileSelected = tileRows.filter(r => (r.status === 'ready' && r.selected) || (uploadMode === 'UPDATE_EXISTING' && r.status === 'duplicate_in_db' && r.selected));
-    const totalSelected = otherSelected.length + tileSelected.length;
-
-    if (totalSelected === 0) {
-      toast.error('No selected rows ready for upload in either tab.');
-      return;
-    }
-
-    setLoading(true);
-    let mastersCreated = 0;
-
-    try {
-      if (autoCreateMasters) {
-        const allRowsToUpload = [...otherSelected, ...tileSelected];
-        setUploadProgress({ current: 0, total: allRowsToUpload.length, stage: 'Auto-syncing master categories, brands & prints for both tabs...' });
-        const syncRes = await syncMasterHierarchy(allRowsToUpload);
-        mastersCreated = syncRes.totalCreated;
-        if (mastersCreated > 0) {
-          toast.success(
-            `Master Data: Created ${syncRes.createdParents} Parents, ${syncRes.createdSubs} Subs, ${syncRes.createdCats} Sizes, ${syncRes.createdBrands} Brands, ${syncRes.createdPrints} Prints in database!`
-          );
-        }
-      }
-
-      setUploadProgress({ current: 0, total: totalSelected, stage: 'Uploading all products from both tabs...' });
-      const otherRes = await executeRowsUpload(otherRows, 'OTHER', uploadMode);
-      const tileRes = await executeRowsUpload(tileRows, 'TILES', uploadMode);
-
-      const totalInserted = otherRes.inserted + tileRes.inserted;
-      const totalUpdated = otherRes.updated + tileRes.updated;
-      const totalSkipped = (otherRows.length + tileRows.length) - (totalInserted + totalUpdated);
-
-      setUploadResult({
-        newCount: totalInserted,
-        updatedCount: totalUpdated,
-        skippedCount: totalSkipped,
-        totalRows: otherRows.length + tileRows.length,
-        mastersCount: mastersCreated,
-      });
-
-      // Log both batches
-      try {
-        if (otherSelected.length > 0) {
-          await logActivity({
-            action: 'BULK_UPLOAD',
-            tableName: 'products',
-            performedBy: userName || userEmail || 'Super Admin',
-            details: {
-              batch_type: 'OTHER',
-              file_name: fileName || 'General_Products_Upload.xlsx',
-              total_rows: otherSelected.length,
-              inserted_count: otherRes.inserted,
-              updated_count: otherRes.updated,
-              skipped_count: otherRows.length - (otherRes.inserted + otherRes.updated),
-              items: otherSelected.map(r => ({
-                code: r.code || '',
-                productName: r.productName || '',
-                category: r.category || '',
-                subCategory: r.subCategory || '',
-                parentCat: r.parentCat || '',
-                brand: r.brand || '',
-                purchasePrice: r.purchasePrice || 0,
-                retailPrice: r.retailPrice || 0,
-                uom: r.uom || 'PCS',
-                minimumStock: r.minimumStock || 0,
-                status: r.status === 'ready' ? 'New Added' : 'Updated'
-              })),
-              uploaded_at: new Date().toISOString()
-            }
-          });
-        }
-
-        if (tileSelected.length > 0) {
-          await logActivity({
-            action: 'BULK_UPLOAD',
-            tableName: 'products',
-            performedBy: userName || userEmail || 'Super Admin',
-            details: {
-              batch_type: 'TILES',
-              file_name: fileName || 'Tile_Products_Upload.xlsx',
-              total_rows: tileSelected.length,
-              inserted_count: tileRes.inserted,
-              updated_count: tileRes.updated,
-              skipped_count: tileRows.length - (tileRes.inserted + tileRes.updated),
-              items: tileSelected.map(r => ({
-                code: r.code || '',
-                productName: r.productName || '',
-                category: r.category || '',
-                subCategory: r.subCategory || '',
-                parentCat: r.parentCat || '',
-                brand: r.brand || '',
-                purchasePrice: r.purchasePrice || 0,
-                retailPrice: r.retailPrice || 0,
-                uom: r.uom || 'BOX',
-                minimumStock: r.minimumStock || 0,
-                status: r.status === 'ready' ? 'New Added' : 'Updated',
-                print: r.print || '',
-                tileWidth: r.tileWidth,
-                tileHeight: r.tileHeight,
-                piecesPerBox: r.piecesPerBox
-              })),
-              uploaded_at: new Date().toISOString()
-            }
-          });
-        }
-        fetchUploadBatches();
-      } catch (logErr) {
-        console.warn('Both tabs batch audit log failed:', logErr);
-      }
-
-      toast.success(
-        `Successfully uploaded both tabs: ${totalInserted} added, ${totalUpdated} updated, ${totalSkipped} skipped.`
-      );
-    } catch (err: any) {
-      toast.error('Upload halted: ' + (err.message || 'Unknown error'));
-    } finally {
-      setLoading(false);
-      setUploadProgress(null);
-    }
-  };
-
   const handleReset = () => {
-    setOtherRows([]);
-    setTileRows([]);
+    setProcessedRows([]);
     setFileName(null);
     setUploadResult(null);
     if (fileInputRef.current) fileInputRef.current.value = '';
@@ -502,10 +347,12 @@ const BulkProductUpload: React.FC = () => {
         <div>
           <h2 className="text-xl font-black text-slate-900 dark:text-white tracking-tight flex items-center gap-2">
             <MdCloudUpload className="text-emerald-600 text-2xl" />
-            {isRTL ? "بلک پروڈکٹ اپلوڈ مع ڈپلیکیٹ پروٹیکشن" : "Bulk Product Upload with Smart Duplicate Protection"}
+            {isRTL ? 'بلک پروڈکٹ اپلوڈ مع ڈپلیکیٹ پروٹیکشن' : 'Bulk Product Upload with Smart Duplicate Protection'}
           </h2>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-            {isRTL ? "ایکسل یا CSV فائل سے پروڈکٹس اور ٹائلز اپلوڈ کریں مع مکمل ڈپلیکیٹ پروٹیکشن۔" : "Imports Excel/CSV files with auto-detection of tiles vs standard products and full duplicate protection."}
+            {isRTL
+              ? 'ایکسل یا CSV فائل سے پروڈکٹس اپلوڈ کریں مع مکمل ڈپلیکیٹ پروٹیکشن۔'
+              : 'Import Excel/CSV files for your bedding & home textile catalog with optional loose unit settings and duplicate protection.'}
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -514,76 +361,25 @@ const BulkProductUpload: React.FC = () => {
               onClick={handleReset}
               className="px-3.5 py-2 text-xs font-bold rounded-xl border border-stroke dark:border-strokedark hover:bg-slate-100 dark:hover:bg-meta-4 text-slate-700 dark:text-slate-300 transition flex items-center gap-1.5 cursor-pointer"
             >
-              <MdRefresh className="text-sm" /> {isRTL ? "دوسری فائل منتخب کریں" : "Choose Another File"}
+              <MdRefresh className="text-sm" /> {isRTL ? 'دوسری فائل منتخب کریں' : 'Choose Another File'}
             </button>
           )}
           <button
             onClick={() => navigate('/Administration/Products/List')}
             className="px-4 py-2 text-xs font-bold rounded-xl bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-300 dark:hover:bg-slate-600 transition flex items-center gap-1.5 cursor-pointer"
           >
-            {isRTL ? "پروڈکٹس لسٹ" : "Products List"} <MdArrowBack className={isRTL ? "rotate-180" : ""} />
+            {isRTL ? 'پروڈکٹس لسٹ' : 'Products List'} <MdArrowBack className={isRTL ? 'rotate-180' : ''} />
           </button>
         </div>
-      </div>
-
-      {/* TOP TABS: OTHER PRODUCTS vs TILE PRODUCTS */}
-      <div className="flex flex-wrap items-center gap-2 border-b border-stroke dark:border-strokedark pb-2">
-        <button
-          type="button"
-          onClick={() => handleTabChange('OTHER')}
-          className={`flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs font-black transition cursor-pointer ${
-            activeTab === 'OTHER'
-              ? 'bg-emerald-600 text-white shadow-md'
-              : 'bg-white dark:bg-boxdark border border-stroke dark:border-strokedark text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800'
-          }`}
-        >
-          <MdLayers className="text-base" />
-          <span>{isRTL ? "دیگر پروڈکٹس اپلوڈ کریں" : "Upload Other Products"}</span>
-          {otherRows.length > 0 && (
-            <span className={`text-[10px] px-2 py-0.5 rounded-full font-bold ${
-              activeTab === 'OTHER' ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300'
-            }`}>
-              {otherRows.length} {isRTL ? "آئٹمز" : "items"}
-            </span>
-          )}
-        </button>
-
-        <button
-          type="button"
-          onClick={() => handleTabChange('TILES')}
-          className={`flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs font-black transition cursor-pointer ${
-            activeTab === 'TILES'
-              ? 'bg-emerald-600 text-white shadow-md'
-              : 'bg-white dark:bg-boxdark border border-stroke dark:border-strokedark text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800'
-          }`}
-        >
-          <MdSquareFoot className="text-base" />
-          <span>{isRTL ? "ٹائل پروڈکٹس اپلوڈ کریں" : "Upload Tile Products"}</span>
-          {tileRows.length > 0 && (
-            <span className={`text-[10px] px-2 py-0.5 rounded-full font-bold ${
-              activeTab === 'TILES' ? 'bg-white/20 text-white' : 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
-            }`}>
-              {tileRows.length} {isRTL ? "آئٹمز" : "items"}
-            </span>
-          )}
-        </button>
-
-        {isMixedFile && (
-          <span className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 px-3 py-1.5 rounded-xl border border-emerald-200 dark:border-emerald-800/60 ml-auto flex items-center gap-1.5">
-            <span>💡</span> Both categories separated: <strong>{otherRows.length} Other</strong> & <strong>{tileRows.length} Tiles</strong>
-          </span>
-        )}
       </div>
 
       {/* STEP 1: FILE PICKER / DROPZONE */}
       {!hasFileLoaded && (
         <BulkUploadDropzone
           isRTL={isRTL}
-          activeTab={activeTab}
           fileInputRef={fileInputRef}
           handleFileUpload={handleFileUpload}
-          handleDownloadTileTemplate={handleDownloadTileTemplate}
-          handleDownloadOtherTemplate={handleDownloadOtherTemplate}
+          handleDownloadTemplate={handleDownloadTemplate}
           getUrduText={getUrduText}
           analyzing={analyzing}
         />
@@ -616,11 +412,6 @@ const BulkProductUpload: React.FC = () => {
                       🏢 {pendingMasters.brands.length} Brands ({pendingMasters.brands.slice(0, 3).join(', ')}{pendingMasters.brands.length > 3 ? '...' : ''})
                     </span>
                   )}
-                  {pendingMasters.prints.length > 0 && (
-                    <span className="bg-white dark:bg-boxdark px-2.5 py-1 rounded-lg border border-emerald-200 dark:border-emerald-800 font-semibold text-emerald-800 dark:text-emerald-300">
-                      🎨 {pendingMasters.prints.length} Prints ({pendingMasters.prints.slice(0, 3).join(', ')}{pendingMasters.prints.length > 3 ? '...' : ''})
-                    </span>
-                  )}
                 </div>
               </div>
               <div className="flex items-center gap-2">
@@ -639,7 +430,6 @@ const BulkProductUpload: React.FC = () => {
 
           {/* FILE INFO & QUICK STATS */}
           <BulkUploadStatsBar
-            activeTab={activeTab}
             fileName={fileName}
             metrics={metrics}
             activeFilterTab={activeFilterTab}
@@ -656,7 +446,6 @@ const BulkProductUpload: React.FC = () => {
 
           {/* MAIN PREVIEW TABLE */}
           <BulkUploadPreviewTable
-            activeTab={activeTab}
             filteredRows={filteredRows}
             paginatedRows={paginatedRows}
             processedRows={processedRows}
@@ -681,11 +470,6 @@ const BulkProductUpload: React.FC = () => {
             metrics={metrics}
             handleExecuteUpload={handleExecuteUpload}
             uploadProgress={uploadProgress}
-            activeTab={activeTab}
-            isMixedFile={isMixedFile}
-            handleExecuteUploadBoth={handleExecuteUploadBoth}
-            otherRows={otherRows}
-            tileRows={tileRows}
           />
         </div>
       )}
@@ -695,8 +479,6 @@ const BulkProductUpload: React.FC = () => {
         uploadBatches={uploadBatches}
         currentTabBatches={currentTabBatches}
         batchesLoading={batchesLoading}
-        historyTab={historyTab}
-        setHistoryTab={setHistoryTab}
         batchSearchTerm={batchSearchTerm}
         setBatchSearchTerm={setBatchSearchTerm}
         fetchUploadBatches={fetchUploadBatches}

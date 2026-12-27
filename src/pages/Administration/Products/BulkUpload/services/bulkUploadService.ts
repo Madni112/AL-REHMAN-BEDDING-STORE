@@ -1,6 +1,5 @@
 import * as XLSX from 'xlsx';
 import { supabase } from '../../../../../Context/supabaseClient';
-import { logActivity } from '../../../../../service/auditLogger';
 import { ProcessedRow } from '../types/bulkUploadTypes';
 
 export const exportFilteredRows = (
@@ -9,7 +8,14 @@ export const exportFilteredRows = (
 ) => {
   const exportData = rowsToExport.map(r => ({
     'Row #': r.rowIndex,
-    'Status': r.status === 'ready' ? 'New Product' : r.status === 'duplicate_in_file' ? 'Duplicate in File' : r.status === 'duplicate_in_db' ? 'Already in Database' : 'Rejected / Invalid',
+    'Status':
+      r.status === 'ready'
+        ? 'New Product'
+        : r.status === 'duplicate_in_file'
+        ? 'Duplicate in File'
+        : r.status === 'duplicate_in_db'
+        ? 'Already in Database'
+        : 'Rejected / Invalid',
     'Reason': r.statusReason,
     'Item Code': r.code,
     'Product Name': r.productName,
@@ -17,21 +23,20 @@ export const exportFilteredRows = (
     'Parent Category': r.parentCat,
     'Sub Category': r.subCategory,
     'Category': r.category,
-    'Print / Finish': r.print || '',
-    'Width (cm)': r.tileWidth || '',
-    'Height (cm)': r.tileHeight || '',
-    'Pieces Per Box': r.piecesPerBox || 1,
-    'Sq.m Per Box': r.sqMPerBox ? r.sqMPerBox.toFixed(4) : '',
     'Purchase Price': r.purchasePrice,
     'Sales Price': r.retailPrice,
     'UOM': r.uom,
     'Minimum Stock': r.minimumStock,
+    'Allow Loose Sales': r.allowLooseSales ? 'Yes' : 'No',
+    'Loose UOM': r.looseUom || '',
+    'Loose Conversion Ratio': r.looseConversionRatio ?? '',
     'Matched Existing DB ID': r.matchedDbProduct ? r.matchedDbProduct.id : '',
   }));
 
   const ws = XLSX.utils.json_to_sheet(exportData);
   const wb = XLSX.utils.book_new();
-  const sheetName = type === 'REJECTED' ? 'Rejected Items' : type === 'DUPLICATES' ? 'Duplicates' : 'Exported Products';
+  const sheetName =
+    type === 'REJECTED' ? 'Rejected Items' : type === 'DUPLICATES' ? 'Duplicates' : 'Exported Products';
   XLSX.utils.book_append_sheet(wb, ws, sheetName);
   XLSX.writeFile(wb, `product-${type.toLowerCase()}-report-${new Date().toISOString().split('T')[0]}.xlsx`);
 };
@@ -44,7 +49,6 @@ export const syncMasterHierarchy = async (
   let createdSubs = 0;
   let createdCats = 0;
   let createdBrands = 0;
-  let createdPrints = 0;
 
   const { data: latestCats } = await supabase.from('inventory_categories').select('*');
   const catList: any[] = latestCats ? [...latestCats] : [];
@@ -64,12 +68,6 @@ export const syncMasterHierarchy = async (
     const lower = String(c.name || '').trim().toLowerCase();
     if (c.parent_id !== null && c.parent_id !== undefined) {
       subMap.set(`${c.parent_id}:::${lower}`, c);
-    }
-  });
-
-  catList.forEach(c => {
-    const lower = String(c.name || '').trim().toLowerCase();
-    if (c.parent_id !== null && c.parent_id !== undefined) {
       catMap.set(`${c.parent_id}:::${lower}`, c);
     }
   });
@@ -80,24 +78,11 @@ export const syncMasterHierarchy = async (
     brandMap.set(String(b.name || '').trim().toLowerCase(), b);
   });
 
-  const printMap = new Map<string, any>();
-  try {
-    const { data: latestPrints } = await supabase.from('inventory_prints').select('*');
-    (latestPrints || []).forEach(p => {
-      const lower = String(p.name || '').trim().toLowerCase();
-      if (p.category_id) {
-        printMap.set(`${p.category_id}:::${lower}`, p);
-      }
-      printMap.set(lower, p);
-    });
-  } catch (e) {}
-
   for (const r of rowsToProcess) {
     const cleanParent = (r.parentCat || '').trim();
     const cleanSub = (r.subCategory || '').trim();
     const cleanCat = (r.category || '').trim();
     const cleanBrand = (r.brand || '').trim();
-    const cleanPrint = (r.print || '').trim();
 
     let parentId: number | string | null = null;
     let subId: number | string | null = null;
@@ -196,26 +181,6 @@ export const syncMasterHierarchy = async (
         }
       }
     }
-
-    if (cleanPrint) {
-      const lowerPrint = cleanPrint.toLowerCase();
-      const printKey = parentId ? `${parentId}:::${lowerPrint}` : lowerPrint;
-      if (!printMap.has(printKey) && !printMap.has(lowerPrint)) {
-        try {
-          const { data: newPrint, error } = await supabase
-            .from('inventory_prints')
-            .insert([{ name: cleanPrint, category_id: parentId || null }])
-            .select()
-            .single();
-
-          if (!error && newPrint) {
-            printMap.set(printKey, newPrint);
-            printMap.set(lowerPrint, newPrint);
-            createdPrints++;
-          }
-        } catch (e) {}
-      }
-    }
   }
 
   return {
@@ -223,14 +188,12 @@ export const syncMasterHierarchy = async (
     createdSubs,
     createdCats,
     createdBrands,
-    createdPrints,
-    totalCreated: createdParents + createdSubs + createdCats + createdBrands + createdPrints,
+    totalCreated: createdParents + createdSubs + createdCats + createdBrands,
   };
 };
 
 export const executeRowsUpload = async (
   rowsToProcess: ProcessedRow[],
-  mode: 'TILES' | 'OTHER',
   uploadMode: 'SKIP_DUPLICATES' | 'UPDATE_EXISTING'
 ) => {
   const rowsToInsert = rowsToProcess.filter(r => r.status === 'ready' && r.selected);
@@ -243,58 +206,31 @@ export const executeRowsUpload = async (
   let updated = 0;
 
   if (rowsToInsert.length > 0) {
-    const payloads = rowsToInsert.map(r => {
-      if (mode === 'TILES') {
-        const w = r.tileWidth || 0;
-        const h = r.tileHeight || 0;
-        const pcs = r.piecesPerBox || 1;
-        const sqMPerPiece = (w > 0 && h > 0) ? (w / 100) * (h / 100) : 0;
-        const sqMPerBox = sqMPerPiece * pcs;
-        const sizeStr = (w > 0 && h > 0) ? `${w}×${h} cm` : (r.category || '');
-
-        return {
-          product_name: r.productName,
-          item_sr_no: r.code || sizeStr,
-          bin: r.print || r.brand || '',
-          brand: r.brand || '',
-          category: r.category || '',
-          sub_category: r.subCategory || '',
-          sub_sub_category: r.parentCat || '',
-          uom: r.uom || 'BOX',
-          purchase_price: r.purchasePrice,
-          retail_price: r.retailPrice,
-          mrp: r.retailPrice,
-          min_stock_alert: r.minimumStock,
-          pieces_per_box: pcs,
-          pcs_per_box: pcs,
-          pieces_per_packing: pcs,
-          profit: Math.max(0, r.retailPrice - r.purchasePrice),
-          item_type: 'goods',
-          scenario_name: 'Tile Metric',
-          product_description: `[TILE PRODUCT] Size: ${sizeStr} | Box: ${pcs} pcs (${sqMPerBox.toFixed(4)} sq.m / box) | Finish/Print: ${r.print || ''} | Brand: ${r.brand || ''}`,
-        };
-      } else {
-        return {
-          product_name: r.productName,
-          item_sr_no: r.code || '',
-          bin: r.brand || '',
-          brand: r.brand || '',
-          purchase_price: r.purchasePrice,
-          retail_price: r.retailPrice,
-          mrp: r.retailPrice,
-          uom: r.uom || 'PCS',
-          min_stock_alert: r.minimumStock,
-          category: r.category || '',
-          sub_category: r.subCategory || '',
-          sub_sub_category: r.parentCat || '',
-          pieces_per_box: 1,
-          pcs_per_box: 1,
-          pieces_per_packing: 1,
-          item_type: 'goods',
-          profit: Math.max(0, r.retailPrice - r.purchasePrice),
-        };
-      }
-    });
+    const payloads = rowsToInsert.map(r => ({
+      product_name: r.productName,
+      item_sr_no: r.code || '',
+      bin: r.brand || '',
+      brand: r.brand || '',
+      purchase_price: r.purchasePrice,
+      retail_price: r.retailPrice,
+      mrp: r.retailPrice,
+      uom: r.uom || 'PCS',
+      min_stock_alert: r.minimumStock,
+      category: r.category || '',
+      sub_category: r.subCategory || '',
+      sub_sub_category: r.parentCat || '',
+      pieces_per_box: 1,
+      pcs_per_box: 1,
+      pieces_per_packing: 1,
+      item_type: 'goods',
+      profit: Math.max(0, r.retailPrice - r.purchasePrice),
+      allow_loose_sales: r.allowLooseSales,
+      loose_uom: r.allowLooseSales && r.looseUom ? r.looseUom : null,
+      loose_conversion_ratio:
+        r.allowLooseSales && r.looseConversionRatio && r.looseConversionRatio > 0
+          ? r.looseConversionRatio
+          : null,
+    }));
 
     const chunkSize = 250;
     for (let i = 0; i < payloads.length; i += chunkSize) {
@@ -321,14 +257,16 @@ export const executeRowsUpload = async (
       if (r.parentCat) updatePayload.sub_sub_category = r.parentCat;
       if (r.brand) {
         updatePayload.brand = r.brand;
-        updatePayload.bin = r.print || r.brand;
+        updatePayload.bin = r.brand;
       }
+      if (r.uom) updatePayload.uom = r.uom;
       if (r.minimumStock > 0) updatePayload.min_stock_alert = r.minimumStock;
-      if (mode === 'TILES' && r.piecesPerBox) {
-        updatePayload.pieces_per_box = r.piecesPerBox;
-        updatePayload.pcs_per_box = r.piecesPerBox;
-        updatePayload.pieces_per_packing = r.piecesPerBox;
-      }
+      updatePayload.allow_loose_sales = r.allowLooseSales;
+      updatePayload.loose_uom = r.allowLooseSales && r.looseUom ? r.looseUom : null;
+      updatePayload.loose_conversion_ratio =
+        r.allowLooseSales && r.looseConversionRatio && r.looseConversionRatio > 0
+          ? r.looseConversionRatio
+          : null;
 
       if (Object.keys(updatePayload).length > 0) {
         const { error: upError } = await supabase.from('products').update(updatePayload).eq('id', dbId);
@@ -340,106 +278,72 @@ export const executeRowsUpload = async (
   return { inserted, updated };
 };
 
-export const downloadOtherTemplate = () => {
+export const downloadProductTemplate = () => {
   const sampleData = [
     {
-      'CODE': 'G-VALVE-01',
-      'DESCRIPTION': 'Brass Ball Valve 1/2 Inch Heavy Duty',
-      'PARENT CATEGORY': 'Sanitary Fittings',
-      'SUB CATEGORY': 'Valves',
-      'CATEGORY': 'Ball Valves',
-      'BRAND': 'Faisal',
-      'PURCHASE PRICE': 850,
-      'SALES PRICE': 1200,
-      'UOM': 'PCS',
+      'CODE': 'BED-KS-001',
+      'DESCRIPTION': 'Royal Cotton King Size Bedsheet Set (4 Pcs)',
+      'PARENT CATEGORY': 'Bedding',
+      'SUB CATEGORY': 'Bedsheets',
+      'CATEGORY': 'King Size',
+      'BRAND': 'Al Rehman',
+      'PURCHASE PRICE': 2400,
+      'SALES PRICE': 3200,
+      'UOM': 'SET',
       'MINIMUM': 10,
+      'Allow Loose Sales (Yes/No)': 'Yes',
+      'Loose / Secondary UOM': 'PCS',
+      'Loose Conversion Ratio': 4,
     },
     {
-      'CODE': 'G-MIXER-04',
-      'DESCRIPTION': 'Single Lever Basin Mixer Chrome Finish',
-      'PARENT CATEGORY': 'Sanitary Ware',
-      'SUB CATEGORY': 'Faucets',
-      'CATEGORY': 'Basin Mixers',
-      'BRAND': 'Sonex',
-      'PURCHASE PRICE': 8500,
-      'SALES PRICE': 11000,
+      'CODE': 'QLT-DB-002',
+      'DESCRIPTION': 'Luxury Microfiber Double Quilt / Comforter',
+      'PARENT CATEGORY': 'Bedding',
+      'SUB CATEGORY': 'Quilts & Comforters',
+      'CATEGORY': 'Double',
+      'BRAND': 'Al Rehman',
+      'PURCHASE PRICE': 4200,
+      'SALES PRICE': 5500,
       'UOM': 'PCS',
-      'MINIMUM': 5,
+      'MINIMUM': 8,
+      'Allow Loose Sales (Yes/No)': 'No',
+      'Loose / Secondary UOM': '',
+      'Loose Conversion Ratio': '',
     },
     {
-      'CODE': 'G-PIPE-02',
-      'DESCRIPTION': 'PPRC Pipe 25mm 4m Class A',
-      'PARENT CATEGORY': 'Pipes & Fittings',
-      'SUB CATEGORY': 'PPRC Pipes',
-      'CATEGORY': '25mm Pipes',
-      'BRAND': 'Popular',
-      'PURCHASE PRICE': 650,
-      'SALES PRICE': 850,
-      'UOM': 'LENGTH',
-      'MINIMUM': 20,
+      'CODE': 'PLW-STD-003',
+      'DESCRIPTION': 'Soft Hollow Fiber Pillow Pack (2 Pcs)',
+      'PARENT CATEGORY': 'Bedding',
+      'SUB CATEGORY': 'Pillows',
+      'CATEGORY': 'Standard',
+      'BRAND': 'Al Rehman',
+      'PURCHASE PRICE': 1100,
+      'SALES PRICE': 1500,
+      'UOM': 'PACK',
+      'MINIMUM': 15,
+      'Allow Loose Sales (Yes/No)': 'Yes',
+      'Loose / Secondary UOM': 'PCS',
+      'Loose Conversion Ratio': 2,
+    },
+    {
+      'CODE': 'FAB-CTN-004',
+      'DESCRIPTION': 'Printed Cotton Satin Fabric Roll',
+      'PARENT CATEGORY': 'Home Textile',
+      'SUB CATEGORY': 'Fabrics',
+      'CATEGORY': 'Cotton Satin',
+      'BRAND': 'Al Rehman',
+      'PURCHASE PRICE': 350,
+      'SALES PRICE': 480,
+      'UOM': 'MTR',
+      'MINIMUM': 50,
+      'Allow Loose Sales (Yes/No)': 'No',
+      'Loose / Secondary UOM': '',
+      'Loose Conversion Ratio': '',
     },
   ];
 
   const ws = XLSX.utils.json_to_sheet(sampleData);
   const wb = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb, ws, 'Other Products Template');
-  XLSX.writeFile(wb, 'other-products-template.xlsx');
-};
-
-export const downloadTileTemplate = () => {
-  const sampleData = [
-    {
-      'Code': 'PT-60120-01',
-      'Description': 'Calacatta Gold Glazed Polished Porcelain',
-      'Brand': 'Master',
-      'Parent Category': 'Pak Tiles',
-      'Sub Category': 'Porcelain',
-      'Category': '60x120',
-      'Print': 'Glazed Polished',
-      'UOM': 'BOX',
-      'Pieces Per Box': 2,
-      'width': 60,
-      'height': 120,
-      'Purchase Price (Per Box)': 3200,
-      'Sale Price (Per Box)': 4000,
-      'Min': 20,
-    },
-    {
-      'Code': 'CT-6060-05',
-      'Description': 'Carrara White Matte Floor Tile',
-      'Brand': 'Sonex',
-      'Parent Category': 'Ch Tiles',
-      'Sub Category': 'Ceramic',
-      'Category': '60x60',
-      'Print': 'Matt',
-      'UOM': 'BOX',
-      'Pieces Per Box': 4,
-      'width': 60,
-      'height': 60,
-      'Purchase Price (Per Box)': 2400,
-      'Sale Price (Per Box)': 3000,
-      'Min': 15,
-    },
-    {
-      'Code': 'ST-3090-09',
-      'Description': 'Nero Marquina Wall Glossy Tile',
-      'Brand': 'Stile',
-      'Parent Category': 'Spain Tiles',
-      'Sub Category': 'Ceramic',
-      'Category': '30x90',
-      'Print': 'Polished',
-      'UOM': 'BOX',
-      'Pieces Per Box': 4,
-      'width': 30,
-      'height': 90,
-      'Purchase Price (Per Box)': 2800,
-      'Sale Price (Per Box)': 3500,
-      'Min': 10,
-    },
-  ];
-
-  const ws = XLSX.utils.json_to_sheet(sampleData);
-  const wb = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb, ws, 'Tile Products Template');
-  XLSX.writeFile(wb, 'tile-products-template.xlsx');
+  XLSX.utils.book_append_sheet(wb, ws, 'Products Template');
+  XLSX.writeFile(wb, 'arb-products-template.xlsx');
 };

@@ -29,7 +29,6 @@ export const BatchItemsModal: React.FC<BatchItemsModalProps> = ({
 
   const details = selectedBatchForView.details || {};
   const rawItems = Array.isArray(details.items) ? details.items : [];
-  const isTileBatch = String(details.batch_type || '').toUpperCase() === 'TILES';
 
   const filteredModalItems = rawItems.filter((item: any) => {
     if (!modalItemSearch) return true;
@@ -56,7 +55,7 @@ export const BatchItemsModal: React.FC<BatchItemsModalProps> = ({
           <div>
             <div className="flex items-center gap-2">
               <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-emerald-600 text-white">
-                {isTileBatch ? 'Tile Products Batch' : 'Other Products Batch'}
+                Product Upload Batch
               </span>
               <h3 className="text-base font-black text-black dark:text-white">
                 {details.file_name || 'Uploaded File Details'}
@@ -113,7 +112,6 @@ export const BatchItemsModal: React.FC<BatchItemsModalProps> = ({
                 <th className="py-2.5 px-3">Product Name</th>
                 <th className="py-2.5 px-3">Category Hierarchy</th>
                 <th className="py-2.5 px-3">Brand</th>
-                {isTileBatch && <th className="py-2.5 px-3">Print / Finish</th>}
                 <th className="py-2.5 px-3 text-right">Purchase Price</th>
                 <th className="py-2.5 px-3 text-right">Retail Price</th>
                 <th className="py-2.5 px-3 text-center">UOM</th>
@@ -123,7 +121,7 @@ export const BatchItemsModal: React.FC<BatchItemsModalProps> = ({
             <tbody>
               {filteredModalItems.length === 0 ? (
                 <tr>
-                  <td colSpan={isTileBatch ? 10 : 9} className="py-8 text-center text-slate-400 italic font-semibold">
+                  <td colSpan={9} className="py-8 text-center text-slate-400 italic font-semibold">
                     No products match your search.
                   </td>
                 </tr>
@@ -142,7 +140,6 @@ export const BatchItemsModal: React.FC<BatchItemsModalProps> = ({
                         {[item.parentCat, item.subCategory, item.category].filter(Boolean).join(' › ') || '—'}
                       </td>
                       <td className="py-2.5 px-3 text-slate-700 dark:text-slate-200">{item.brand || '—'}</td>
-                      {isTileBatch && <td className="py-2.5 px-3 text-slate-600 dark:text-slate-300">{item.print || '—'}</td>}
                       <td className="py-2.5 px-3 text-right font-mono text-slate-600 dark:text-slate-300">
                         Rs. {Number(item.purchasePrice || 0).toLocaleString()}
                       </td>

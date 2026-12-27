@@ -3,25 +3,22 @@ import { supabase } from '../../../../../Context/supabaseClient';
 import { DuplicateStatus, ProcessedRow } from '../types/bulkUploadTypes';
 
 export interface ParseExcelResult {
-  tileRows: ProcessedRow[];
-  otherRows: ProcessedRow[];
+  rows: ProcessedRow[];
   existingCategories: any[];
   existingBrands: any[];
-  existingPrints: any[];
 }
 
-export const parseExcelFile = async (file: File): Promise<ParseExcelResult> => {
-  const data = await file.arrayBuffer();
-  const workbook = XLSX.read(data, { type: 'array' });
-  const sheetName = workbook.SheetNames[0];
-  const worksheet = workbook.Sheets[sheetName];
+const parseBooleanFlag = (val: any): boolean => {
+  const s = String(val ?? '').trim().toLowerCase();
+  return s === 'yes' || s === 'true' || s === '1' || s === 'y';
+};
 
-  const rawGrid: any[][] = XLSX.utils.sheet_to_json(worksheet, {
-    header: 1,
-    defval: '',
-    blankrows: false,
-  });
-
+export const parseProductMatrix = (
+  rawGrid: any[][],
+  dbProducts: any[] = [],
+  existingCategories: any[] = [],
+  existingBrands: any[] = []
+): ParseExcelResult => {
   if (!rawGrid || rawGrid.length === 0) {
     throw new Error('Spreadsheet appears to be completely empty.');
   }
@@ -39,8 +36,10 @@ export const parseExcelFile = async (file: File): Promise<ParseExcelResult> => {
     'SUB CATEGRY',
     'PURCHASE PRICE',
     'SALE PRICE',
+    'SALES PRICE',
     'PRICE',
     'SKU',
+    'UOM',
   ];
 
   let headerRowIdx = 0;
@@ -76,8 +75,12 @@ export const parseExcelFile = async (file: File): Promise<ParseExcelResult> => {
       }
     });
 
-    const checkCode = String(rowObj['CODE'] || rowObj['ITEM CODE'] || rowObj['ITEM_CODE'] || rowObj['ITEM SR NO'] || rowObj['SKU'] || '').trim();
-    const checkName = String(rowObj['DESCRIPTION'] || rowObj['PRODUCT NAME'] || rowObj['PRODUCT_NAME'] || rowObj['NAME'] || '').trim();
+    const checkCode = String(
+      rowObj['CODE'] || rowObj['ITEM CODE'] || rowObj['ITEM_CODE'] || rowObj['ITEM SR NO'] || rowObj['SKU'] || ''
+    ).trim();
+    const checkName = String(
+      rowObj['DESCRIPTION'] || rowObj['PRODUCT NAME'] || rowObj['PRODUCT_NAME'] || rowObj['NAME'] || ''
+    ).trim();
     if (!checkCode && !checkName) {
       return;
     }
@@ -88,21 +91,6 @@ export const parseExcelFile = async (file: File): Promise<ParseExcelResult> => {
   if (normalizedData.length === 0) {
     throw new Error('No product data rows found under the header row.');
   }
-
-  const [productsRes, catsRes, brandsRes, printsRes] = await Promise.all([
-    supabase
-      .from('products')
-      .select('id, product_name, item_sr_no, purchase_price, retail_price, category'),
-    supabase.from('inventory_categories').select('*'),
-    supabase.from('inventory_brands').select('*'),
-    supabase.from('inventory_prints').select('*'),
-  ]);
-
-  if (productsRes.error) throw productsRes.error;
-  const dbProducts = productsRes.data || [];
-  const existingCategories = catsRes.data || [];
-  const existingBrands = brandsRes.data || [];
-  const existingPrints = printsRes.data || [];
 
   const dbByComposite = new Map<string, any>();
   (dbProducts || []).forEach((p: any) => {
@@ -115,9 +103,7 @@ export const parseExcelFile = async (file: File): Promise<ParseExcelResult> => {
 
   const suffixRegex = /[\.\-\s]*(a39|shop)\s*$/i;
   const fileSeenComposite = new Map<string, number>();
-
-  const tileRows: ProcessedRow[] = [];
-  const otherRows: ProcessedRow[] = [];
+  const rows: ProcessedRow[] = [];
 
   normalizedData.forEach((row, i) => {
     const rowIndex = i + 1;
@@ -149,51 +135,47 @@ export const parseExcelFile = async (file: File): Promise<ParseExcelResult> => {
       row['CATEGORY'] || row['SIZE'] || ''
     ).trim();
 
-    const rawPrint = String(
-      row['PRINT'] || row['FINISH'] || row['SURFACE'] || ''
-    ).trim();
-    const rawPcs = Number(
-      row['PIECES PER BOX'] || row['PIECES_PER_BOX'] || row['PCS PER BOX'] || row['PCS/BOX'] || row['PACKING'] || 0
+    const rawPur =
+      parseFloat(
+        String(row['PURCHASE PRICE'] || row['PURCHASE'] || row['BUY RATE'] || 0).replace(/[^\d.]/g, '')
+      ) || 0;
+    const rawRet =
+      parseFloat(
+        String(row['SALE PRICE'] || row['SALES PRICE'] || row['RETAIL PRICE'] || row['SALE RATE'] || 0).replace(/[^\d.]/g, '')
+      ) || 0;
+    const rawMin =
+      parseInt(
+        String(row['MIN'] || row['MINIMUM'] || row['MINIMUM STOCK'] || row['MIN STOCK'] || 0).replace(/[^\d]/g, ''),
+        10
+      ) || 0;
+
+    const rawUom = String(row['UOM'] || 'PCS').trim() || 'PCS';
+
+    const allowLooseSales = parseBooleanFlag(
+      row['ALLOW LOOSE SALES (YES/NO)'] ??
+      row['ALLOW LOOSE SALES'] ??
+      row['ALLOW_LOOSE_SALES'] ??
+      row['LOOSE SALES']
     );
-    const piecesPerBox = rawPcs > 0 ? rawPcs : 1;
-
-    const rawW = Number(row['WIDTH'] || row['W'] || 0);
-    const rawH = Number(row['HEIGHT'] || row['H'] || 0);
-
-    const rawPur = parseFloat(
-      String(row['PURCHASE PRICE (PER BOX)'] || row['PURCHASE PRICE'] || row['PURCHASE'] || row['BUY RATE'] || 0).replace(/[^\d.]/g, '')
-    ) || 0;
-    const rawRet = parseFloat(
-      String(row['SALE PRICE (PER BOX)'] || row['SALE PRICE'] || row['SALES PRICE'] || row['RETAIL PRICE'] || row['SALE RATE'] || 0).replace(/[^\d.]/g, '')
-    ) || 0;
-    const rawMin = parseInt(
-      String(row['MIN'] || row['MINIMUM'] || row['MINIMUM STOCK'] || row['MIN STOCK'] || 0).replace(/[^\d]/g, ''),
-      10
-    ) || 0;
-
-    const isTileRow = rawParentCat.toLowerCase().includes('tile');
-    const rawUom = String(row['UOM'] || (isTileRow ? 'BOX' : 'PCS')).trim() || (isTileRow ? 'BOX' : 'PCS');
-
-    let sqMPerPiece = 0;
-    let sqMPerBox = 0;
-    let purchasePerSqM = 0;
-    let salePerSqM = 0;
-    let profitPerBox = rawRet - rawPur;
-    let profitMarginPercent = rawPur > 0 ? ((profitPerBox / rawPur) * 100).toFixed(1) : '0';
-
-    if (rawW > 0 && rawH > 0) {
-      sqMPerPiece = (rawW / 100) * (rawH / 100);
-      sqMPerBox = sqMPerPiece * piecesPerBox;
-      if (sqMPerBox > 0) {
-        purchasePerSqM = rawPur / sqMPerBox;
-        salePerSqM = rawRet / sqMPerBox;
-      }
-    }
+    const rawLooseUom = String(
+      row['LOOSE / SECONDARY UOM'] ||
+      row['LOOSE UOM'] ||
+      row['SECONDARY UOM'] ||
+      row['LOOSE_UOM'] ||
+      row['SECONDARY_UOM'] ||
+      ''
+    ).trim();
+    const rawRatio = parseFloat(
+      String(
+        row['LOOSE CONVERSION RATIO'] ||
+        row['CONVERSION RATIO'] ||
+        row['LOOSE_CONVERSION_RATIO'] ||
+        0
+      ).replace(/[^\d.]/g, '')
+    );
 
     let status: DuplicateStatus = 'ready';
-    let statusReason = isTileRow 
-      ? 'New unique tile product — ready to upload' 
-      : 'New unique product — ready to upload';
+    let statusReason = 'New unique product — ready to upload';
     let matchedDbProduct: any = undefined;
     let matchedFileRowIndex: number | undefined = undefined;
 
@@ -215,7 +197,7 @@ export const parseExcelFile = async (file: File): Promise<ParseExcelResult> => {
       fileSeenComposite.set(compositeKey, rowIndex);
     }
 
-    const processedItem: ProcessedRow = {
+    rows.push({
       id: `row-${rowIndex}`,
       rowIndex,
       code: cleanCode,
@@ -228,36 +210,51 @@ export const parseExcelFile = async (file: File): Promise<ParseExcelResult> => {
       retailPrice: rawRet,
       uom: rawUom,
       minimumStock: rawMin,
-      print: rawPrint,
-      tileWidth: rawW > 0 ? rawW : undefined,
-      tileHeight: rawH > 0 ? rawH : undefined,
-      piecesPerBox,
-      sqMPerPiece,
-      sqMPerBox,
-      purchasePerSqM,
-      salePerSqM,
-      profitPerBox,
-      profitMarginPercent,
+      allowLooseSales,
+      looseUom: allowLooseSales && rawLooseUom ? rawLooseUom : undefined,
+      looseConversionRatio: allowLooseSales && rawRatio > 0 ? rawRatio : undefined,
       status,
       statusReason,
       matchedDbProduct,
       matchedFileRowIndex,
       selected: status === 'ready',
       rawRow: row,
-    };
-
-    if (isTileRow) {
-      tileRows.push(processedItem);
-    } else {
-      otherRows.push(processedItem);
-    }
+    });
   });
 
   return {
-    tileRows,
-    otherRows,
+    rows,
     existingCategories,
     existingBrands,
-    existingPrints,
   };
+};
+
+export const parseExcelFile = async (file: File): Promise<ParseExcelResult> => {
+  const data = await file.arrayBuffer();
+  const workbook = XLSX.read(data, { type: 'array' });
+  const sheetName = workbook.SheetNames[0];
+  const worksheet = workbook.Sheets[sheetName];
+
+  const rawGrid: any[][] = XLSX.utils.sheet_to_json(worksheet, {
+    header: 1,
+    defval: '',
+    blankrows: false,
+  });
+
+  const [productsRes, catsRes, brandsRes] = await Promise.all([
+    supabase
+      .from('products')
+      .select('id, product_name, item_sr_no, purchase_price, retail_price, category'),
+    supabase.from('inventory_categories').select('*'),
+    supabase.from('inventory_brands').select('*'),
+  ]);
+
+  if (productsRes.error) throw productsRes.error;
+
+  return parseProductMatrix(
+    rawGrid,
+    productsRes.data || [],
+    catsRes.data || [],
+    brandsRes.data || []
+  );
 };

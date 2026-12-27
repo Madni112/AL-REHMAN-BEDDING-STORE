@@ -1,33 +1,38 @@
 import { supabase, fetchAllPages } from '../../../../../Context/supabaseClient';
-import { ParsedVendor } from '../types/vendorImportTypes';
+import { ParsedVendor, VendorImportResultRow, VendorImportSummary } from '../types/vendorImportTypes';
 import { normalizeVendorText } from '../utils/vendorTemplateGenerator';
 
 const normalizePhoneCell = (raw: any): string => {
   const s = String(raw ?? '').trim();
-  if (!s) return '';
-  return s;
+  return s || '';
 };
 
-export const parseVendorMatrixData = async (matrix: any[][]): Promise<ParsedVendor[]> => {
+export const parseVendorMatrixData = async (
+  matrix: any[][],
+  injectedDbVendors?: any[],
+  injectedCoaCodes?: Set<string>
+): Promise<ParsedVendor[]> => {
   if (!matrix || matrix.length < 2) {
     throw new Error('Spreadsheet is empty or missing headers');
   }
 
-  let existingDbVendors: any[] = [];
-  let existingCoaCodes = new Set<string>();
-  try {
-    const [vendRes, coaRes] = await Promise.all([
-      fetchAllPages(supabase.from('vendors').select('id, vendor_name, name, vendor_code, vendorCode, opening_balance, balance, currentBalance, city')),
-      fetchAllPages(supabase.from('chart_of_accounts').select('account_code')),
-    ]);
-    if (!vendRes.error && vendRes.data) existingDbVendors = vendRes.data;
-    if (!coaRes.error && coaRes.data) {
-      coaRes.data.forEach((c: any) => {
-        if (c.account_code) existingCoaCodes.add(String(c.account_code).trim().toLowerCase());
-      });
+  let existingDbVendors: any[] = injectedDbVendors || [];
+  let existingCoaCodes = injectedCoaCodes || new Set<string>();
+  if (!injectedDbVendors) {
+    try {
+      const [vendRes, coaRes] = await Promise.all([
+        fetchAllPages(supabase.from('vendors').select('id, vendor_name, name, vendor_code, vendorCode, opening_balance, balance, currentBalance, city')),
+        fetchAllPages(supabase.from('chart_of_accounts').select('account_code')),
+      ]);
+      if (!vendRes.error && vendRes.data) existingDbVendors = vendRes.data;
+      if (!coaRes.error && coaRes.data) {
+        coaRes.data.forEach((c: any) => {
+          if (c.account_code) existingCoaCodes.add(String(c.account_code).trim().toLowerCase());
+        });
+      }
+    } catch (e) {
+      console.warn('Could not query existing vendors/COA for duplicate detection:', e);
     }
-  } catch (e) {
-    console.warn('Could not query existing vendors/COA for duplicate detection:', e);
   }
 
   const headerRow = matrix[0].map((h) => String(h || '').trim().toLowerCase());
@@ -43,6 +48,8 @@ export const parseVendorMatrixData = async (matrix: any[][]): Promise<ParsedVend
   let cityIdx = -1;
   let areaIdx = -1;
   let addressIdx = -1;
+  let ntnIdx = -1;
+  let creditTermsIdx = -1;
 
   headerRow.forEach((col, idx) => {
     if (col.includes('account code') || col.includes('vendor / account') || col === 'vendor code' || col === 'code') {
@@ -69,10 +76,14 @@ export const parseVendorMatrixData = async (matrix: any[][]): Promise<ParsedVend
       if (areaIdx === -1) areaIdx = idx;
     } else if (col.includes('address') || col.includes('physical') || col.includes('factory')) {
       if (addressIdx === -1) addressIdx = idx;
+    } else if (col.includes('ntn') || col.includes('strn')) {
+      if (ntnIdx === -1) ntnIdx = idx;
+    } else if (col.includes('credit terms') || col.includes('terms')) {
+      if (creditTermsIdx === -1) creditTermsIdx = idx;
     }
   });
 
-  // Positional fallback for the 12-column template
+  // Positional fallback for the 14-column template
   if (nameIdx === -1 && headerRow.length >= 1) nameIdx = 0;
   if (codeIdx === -1 && headerRow.length >= 2) codeIdx = 1;
   if (pageIdx === -1 && headerRow.length >= 3) pageIdx = 2;
@@ -85,6 +96,8 @@ export const parseVendorMatrixData = async (matrix: any[][]): Promise<ParsedVend
   if (cityIdx === -1 && headerRow.length >= 10) cityIdx = 9;
   if (areaIdx === -1 && headerRow.length >= 11) areaIdx = 10;
   if (addressIdx === -1 && headerRow.length >= 12) addressIdx = 11;
+  if (ntnIdx === -1 && headerRow.length >= 13) ntnIdx = 12;
+  if (creditTermsIdx === -1 && headerRow.length >= 14) creditTermsIdx = 13;
 
   const seenNamesInFile = new Set<string>();
   const seenCodesInFile = new Set<string>();
@@ -108,6 +121,8 @@ export const parseVendorMatrixData = async (matrix: any[][]): Promise<ParsedVend
     const city = getCell(cityIdx);
     const area = getCell(areaIdx);
     const address = getCell(addressIdx);
+    const ntnStrn = getCell(ntnIdx);
+    const creditTerms = getCell(creditTermsIdx);
 
     const parsedBalNum = rawBal ? parseFloat(rawBal.replace(/[^0-9.-]/g, '')) || 0 : 0;
     const balance = Math.abs(parsedBalNum);
@@ -180,6 +195,8 @@ export const parseVendorMatrixData = async (matrix: any[][]): Promise<ParsedVend
       city,
       area,
       address,
+      ntnStrn,
+      creditTerms,
       isValid,
       validationError,
       isExisting,
@@ -196,72 +213,91 @@ export const parseVendorMatrixData = async (matrix: any[][]): Promise<ParsedVend
 export const executeVendorBatchImportAction = async (
   rows: ParsedVendor[],
   options: { skipDuplicates?: boolean } = { skipDuplicates: true }
-) => {
+): Promise<VendorImportSummary> => {
   const skipDupes = options.skipDuplicates !== false;
-  const rowsToProcess = rows.filter((r) => {
-    if (!r.isValid) return false;
-    if (skipDupes && (r.isExisting || r.isInFileDuplicate)) return false;
-    return true;
-  });
+  const results: VendorImportResultRow[] = [];
 
-  if (rowsToProcess.length === 0) {
-    return { insertedCount: 0, updatedCount: 0, skippedCount: rows.length };
-  }
-
-  // 1. Pre-fetch max sequential 2010-XXX from both vendors & chart_of_accounts, and max OBV-XXX from financial_vouchers
   let maxCodeNum = 0;
   let maxObvNum = 0;
   const usedCodes = new Set<string>();
 
-  try {
-    const [coaRes, vendRes, obvRes, citiesRes, areasRes] = await Promise.all([
-      fetchAllPages(supabase.from('chart_of_accounts').select('account_code')),
-      fetchAllPages(supabase.from('vendors').select('vendor_code, vendorCode')),
-      fetchAllPages(supabase.from('financial_vouchers').select('voucher_no').ilike('voucher_no', 'OBV-%')),
-      fetchAllPages(supabase.from('cities').select('id, name')),
-      fetchAllPages(supabase.from('areas').select('id, name, city_id')),
-    ]);
+  const [coaRes, vendRes, obvRes, citiesRes, areasRes] = await Promise.all([
+    fetchAllPages(supabase.from('chart_of_accounts').select('account_code')),
+    fetchAllPages(supabase.from('vendors').select('vendor_code, vendorCode')),
+    fetchAllPages(supabase.from('financial_vouchers').select('voucher_no').ilike('voucher_no', 'OBV-%')),
+    fetchAllPages(supabase.from('cities').select('id, name')),
+    fetchAllPages(supabase.from('areas').select('id, name, city_id')),
+  ]);
 
-    const scanCode = (code: any) => {
-      const s = String(code || '').trim();
-      if (!s) return;
-      usedCodes.add(s.toLowerCase());
-      const m = s.match(/2010-(\d+)/);
-      if (m) {
-        const n = parseInt(m[1], 10);
-        if (n > maxCodeNum) maxCodeNum = n;
-      }
-    };
+  const scanCode = (code: any) => {
+    const s = String(code || '').trim();
+    if (!s) return;
+    usedCodes.add(s.toLowerCase());
+    const m = s.match(/2010-(\d+)/);
+    if (m) {
+      const n = parseInt(m[1], 10);
+      if (n > maxCodeNum) maxCodeNum = n;
+    }
+  };
 
-    (coaRes.data || []).forEach((c: any) => scanCode(c.account_code));
-    (vendRes.data || []).forEach((v: any) => {
-      scanCode(v.vendor_code);
-      scanCode(v.vendorCode);
-    });
+  (coaRes.data || []).forEach((c: any) => scanCode(c.account_code));
+  (vendRes.data || []).forEach((v: any) => {
+    scanCode(v.vendor_code);
+    scanCode(v.vendorCode);
+  });
 
-    (obvRes.data || []).forEach((v: any) => {
-      const m = String(v.voucher_no || '').trim().match(/^OBV-(\d+)$/i);
-      if (m) {
-        const n = parseInt(m[1], 10);
-        if (n > maxObvNum) maxObvNum = n;
-      }
-    });
+  (obvRes.data || []).forEach((v: any) => {
+    const m = String(v.voucher_no || '').trim().match(/^OBV-(\d+)$/i);
+    if (m) {
+      const n = parseInt(m[1], 10);
+      if (n > maxObvNum) maxObvNum = n;
+    }
+  });
 
-    // City & Area cache maps
-    const cityMap = new Map<string, { id: any; name: string }>();
-    (citiesRes.data || []).forEach((c: any) => {
-      if (c.name) cityMap.set(String(c.name).trim().toLowerCase(), { id: c.id, name: String(c.name).trim() });
-    });
+  const cityMap = new Map<string, { id: any; name: string }>();
+  (citiesRes.data || []).forEach((c: any) => {
+    if (c.name) cityMap.set(String(c.name).trim().toLowerCase(), { id: c.id, name: String(c.name).trim() });
+  });
 
-    const areaMap = new Map<string, string>(); // key: `${cityId}::${lowerArea}` -> canonical name
-    (areasRes.data || []).forEach((a: any) => {
-      if (a.name) areaMap.set(`${a.city_id}::${String(a.name).trim().toLowerCase()}`, String(a.name).trim());
-    });
+  const areaMap = new Map<string, string>();
+  (areasRes.data || []).forEach((a: any) => {
+    if (a.name) areaMap.set(`${a.city_id}::${String(a.name).trim().toLowerCase()}`, String(a.name).trim());
+  });
 
-    let insertedCount = 0;
+  let insertedCount = 0;
+  let skippedCount = 0;
+  let failedCount = 0;
 
-    for (const r of rowsToProcess) {
-      // Resolve City (case-insensitive match or auto-insert)
+  for (const r of rows) {
+    if (!r.isValid) {
+      skippedCount += 1;
+      results.push({
+        id: r.id,
+        name: r.name || '(Missing Name)',
+        accountCode: r.accountCode || '-',
+        openingBalance: r.balance,
+        voucherNo: '-',
+        status: 'skipped',
+        message: r.validationError || 'Missing required fields',
+      });
+      continue;
+    }
+
+    if (skipDupes && (r.isExisting || r.isInFileDuplicate)) {
+      skippedCount += 1;
+      results.push({
+        id: r.id,
+        name: r.name,
+        accountCode: r.accountCode || '-',
+        openingBalance: r.balance,
+        voucherNo: '-',
+        status: 'skipped',
+        message: r.isExisting ? 'Already exists in database' : 'Duplicate row in uploaded file',
+      });
+      continue;
+    }
+
+    try {
       let resolvedCityName = r.city.trim();
       let resolvedCityId: any = null;
       const cKey = resolvedCityName.toLowerCase();
@@ -278,7 +314,6 @@ export const executeVendorBatchImportAction = async (
         }
       }
 
-      // Resolve Area under that City (if provided)
       let resolvedAreaName = r.area.trim();
       if (resolvedAreaName && resolvedCityId) {
         const aKey = `${resolvedCityId}::${resolvedAreaName.toLowerCase()}`;
@@ -297,7 +332,6 @@ export const executeVendorBatchImportAction = async (
         }
       }
 
-      // Resolve unique Account Code
       let assignedCode = r.accountCode.trim();
       if (!assignedCode || usedCodes.has(assignedCode.toLowerCase())) {
         do {
@@ -335,12 +369,14 @@ export const executeVendorBatchImportAction = async (
         area: resolvedAreaName || null,
         sub_area: resolvedCityName,
         subArea: resolvedCityName,
+        ntn: r.ntnStrn || null,
+        ntn_strn: r.ntnStrn || null,
+        credit_terms: r.creditTerms || null,
       };
 
       const { error: vendErr } = await supabase.from('vendors').insert([vendorPayload]);
       if (vendErr) throw vendErr;
 
-      // Sync Chart of Accounts
       const coaPayload: any = {
         category_code: '2. LIABILITIES',
         sub_category_code: 'Current Liabilities',
@@ -358,12 +394,12 @@ export const executeVendorBatchImportAction = async (
         await supabase.from('chart_of_accounts').insert([coaPayload]);
       }
 
-      // Post OBV-XXX Opening Balance Voucher if opening_balance > 0
+      let voucherNo = '-';
       if (parsedOpeningBal > 0) {
         maxObvNum += 1;
-        const vchNo = `OBV-${String(maxObvNum).padStart(3, '0')}`;
+        voucherNo = `OBV-${String(maxObvNum).padStart(3, '0')}`;
         const vPayload: any = {
-          voucher_no: vchNo,
+          voucher_no: voucherNo,
           voucher_type: 'Journal Voucher',
           voucher_date: new Date().toISOString().split('T')[0],
           account_code: assignedCode,
@@ -394,14 +430,33 @@ export const executeVendorBatchImportAction = async (
       }
 
       insertedCount += 1;
+      results.push({
+        id: r.id,
+        name: r.name,
+        accountCode: assignedCode,
+        openingBalance: parsedOpeningBal,
+        voucherNo,
+        status: 'added',
+        message: 'Added & synced to COA',
+      });
+    } catch (rowErr: any) {
+      failedCount += 1;
+      results.push({
+        id: r.id,
+        name: r.name,
+        accountCode: r.accountCode || '-',
+        openingBalance: r.balance,
+        voucherNo: '-',
+        status: 'failed',
+        message: rowErr?.message || 'Database insert error',
+      });
     }
-
-    return {
-      insertedCount,
-      updatedCount: 0,
-      skippedCount: rows.length - insertedCount,
-    };
-  } catch (err) {
-    throw err;
   }
+
+  return {
+    insertedCount,
+    skippedCount,
+    failedCount,
+    results,
+  };
 };

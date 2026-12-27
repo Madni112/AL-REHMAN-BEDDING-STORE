@@ -4,7 +4,6 @@ import { MasterBadge } from './MasterBadge';
 import { ProcessedRow } from '../types/bulkUploadTypes';
 
 interface BulkUploadPreviewTableProps {
-  activeTab: 'OTHER' | 'TILES';
   filteredRows: ProcessedRow[];
   paginatedRows: ProcessedRow[];
   processedRows: ProcessedRow[];
@@ -20,12 +19,10 @@ interface BulkUploadPreviewTableProps {
     isParentExists: (parent: string) => boolean;
     isSubExists: (parent: string, sub: string) => boolean;
     isCatExists: (parent: string, sub: string, cat: string) => boolean;
-    isPrintExists: (print: string) => boolean;
   };
 }
 
 export const BulkUploadPreviewTable: React.FC<BulkUploadPreviewTableProps> = ({
-  activeTab,
   filteredRows,
   paginatedRows,
   processedRows,
@@ -58,17 +55,10 @@ export const BulkUploadPreviewTable: React.FC<BulkUploadPreviewTableProps> = ({
               <th className="p-3">Description / Name</th>
               <th className="p-3">Brand</th>
               <th className="p-3">Parent / Sub / Category</th>
-              {activeTab === 'TILES' && (
-                <>
-                  <th className="p-3">Finish / Print</th>
-                  <th className="p-3">Tile Size & Area</th>
-                  <th className="p-3">Box Coverage</th>
-                  <th className="p-3">Rate / sq.m</th>
-                </>
-              )}
               <th className="p-3">Purchase Price</th>
               <th className="p-3">Sale Price</th>
               <th className="p-3 w-14">UOM</th>
+              <th className="p-3">Loose Sales</th>
               <th className="p-3 w-14">Min</th>
               <th className="p-3 w-12 text-center">Actions</th>
             </tr>
@@ -76,7 +66,7 @@ export const BulkUploadPreviewTable: React.FC<BulkUploadPreviewTableProps> = ({
           <tbody className="divide-y divide-stroke dark:divide-strokedark">
             {paginatedRows.length === 0 ? (
               <tr>
-                <td colSpan={activeTab === 'TILES' ? 15 : 11} className="p-10 text-center text-slate-400">
+                <td colSpan={12} className="p-10 text-center text-slate-400">
                   No rows found matching current filters.
                 </td>
               </tr>
@@ -208,73 +198,6 @@ export const BulkUploadPreviewTable: React.FC<BulkUploadPreviewTableProps> = ({
                       </div>
                     </td>
 
-                    {/* Tile Columns */}
-                    {activeTab === 'TILES' && (
-                      <>
-                        {/* Print / Finish */}
-                        <td className="p-3 font-semibold text-slate-800 dark:text-slate-200 whitespace-nowrap">
-                          {r.print ? (
-                            <div className="flex items-center gap-1.5">
-                              <span>{r.print}</span>
-                              <MasterBadge exists={masterLookup.isPrintExists(r.print)} />
-                            </div>
-                          ) : (
-                            <span className="text-slate-400">-</span>
-                          )}
-                        </td>
-
-                        {/* Tile Size & Area Per Piece */}
-                        <td className="p-3 whitespace-nowrap">
-                          {r.tileWidth && r.tileHeight ? (
-                            <div>
-                              <span className="font-mono font-bold text-slate-900 dark:text-white">
-                                {r.tileWidth} × {r.tileHeight} cm
-                              </span>
-                              <span className="block text-[10px] text-teal-700 dark:text-teal-400 font-mono font-semibold">
-                                {r.sqMPerPiece ? `${r.sqMPerPiece.toFixed(4)} sq.m/pc` : '-'}
-                              </span>
-                            </div>
-                          ) : (
-                            <span className="text-slate-400">-</span>
-                          )}
-                        </td>
-
-                        {/* Box Coverage */}
-                        <td className="p-3 whitespace-nowrap">
-                          {r.sqMPerBox ? (
-                            <div className="bg-teal-50 dark:bg-teal-950/40 px-2 py-1 rounded-lg border border-teal-200 dark:border-teal-800/60 inline-block">
-                              <strong className="text-teal-800 dark:text-teal-300 font-mono font-black text-xs block">
-                                {r.sqMPerBox.toFixed(4)} sq.m
-                              </strong>
-                              <span className="text-[10px] text-slate-500 dark:text-slate-400 block font-mono">
-                                {r.piecesPerBox} pcs / box
-                              </span>
-                            </div>
-                          ) : (
-                            <span className="text-slate-400">-</span>
-                          )}
-                        </td>
-
-                        {/* Rates per sq.m */}
-                        <td className="p-3 whitespace-nowrap text-[11px] font-mono">
-                          {r.salePerSqM ? (
-                            <div>
-                              <span className="text-emerald-700 dark:text-emerald-400 font-bold block">
-                                Sale: Rs. {r.salePerSqM.toFixed(2)}/sq.m
-                              </span>
-                              {r.purchasePerSqM ? (
-                                <span className="text-slate-500 block text-[10px]">
-                                  Buy: Rs. {r.purchasePerSqM.toFixed(2)}/sq.m
-                                </span>
-                              ) : null}
-                            </div>
-                          ) : (
-                            <span className="text-slate-400">-</span>
-                          )}
-                        </td>
-                      </>
-                    )}
-
                     {/* Purchase Price */}
                     <td className="p-3 font-mono font-semibold text-slate-700 dark:text-slate-300 whitespace-nowrap">
                       Rs. {r.purchasePrice.toLocaleString()}
@@ -288,6 +211,17 @@ export const BulkUploadPreviewTable: React.FC<BulkUploadPreviewTableProps> = ({
                     {/* UOM */}
                     <td className="p-3 font-bold text-slate-700 dark:text-slate-300 uppercase whitespace-nowrap">
                       {r.uom}
+                    </td>
+
+                    {/* Loose Sales */}
+                    <td className="p-3 whitespace-nowrap">
+                      {r.allowLooseSales ? (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800">
+                          Yes{r.looseUom ? ` (${r.looseUom}` : ''}{r.looseConversionRatio ? ` × ${r.looseConversionRatio})` : r.looseUom ? ')' : ''}
+                        </span>
+                      ) : (
+                        <span className="text-[11px] text-slate-400">No</span>
+                      )}
                     </td>
 
                     {/* Min */}

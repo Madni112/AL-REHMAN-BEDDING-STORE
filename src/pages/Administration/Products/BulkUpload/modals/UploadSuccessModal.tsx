@@ -57,7 +57,7 @@ export const UploadSuccessModal: React.FC<UploadSuccessModalProps> = ({
           </div>
           <div className="p-2">
             <span className="text-[10px] text-slate-400 uppercase font-bold block">Masters</span>
-            <span className="text-lg font-bold text-emerald-600 dark:text-emerald-400 block mt-0.5" title="New Categories, Brands & Prints created">
+            <span className="text-lg font-bold text-emerald-600 dark:text-emerald-400 block mt-0.5" title="New Categories & Brands created">
               {uploadResult.mastersCount || 0}
             </span>
           </div>
