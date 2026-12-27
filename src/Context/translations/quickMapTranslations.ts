@@ -102,8 +102,8 @@ export const QUICK_MAP: Record<string, string> = {
 
   // Top Nav & Brand
   'AL REHMAN BEDDING STORE': 'جاوید جکوانی اینڈ سنز',
-  'tile emporium': 'ٹائل ایمپوریم',
-  'tile retail & wholesale': 'ٹائل ریٹیل اینڈ ہول سیل',
+  'tile emporium': 'بیڈنگ اسٹور',
+  'tile retail & wholesale': 'بیڈنگ ریٹیل اینڈ ہول سیل',
   'uzair jibran cloth': 'جاوید جکوانی اینڈ سنز',
   'jawaid jawani & sons': 'جاوید جکوانی اینڈ سنز',
   'jawaid jawani': 'جاوید جکوانی',

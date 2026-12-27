@@ -118,7 +118,7 @@ export const CreateEmployeeTab: React.FC<CreateEmployeeTabProps> = ({
                 <input
                   type="email"
                   required
-                  placeholder="e.g. employee@zohaibalicompany.com"
+                  placeholder="e.g. employee@alrehmanbedding.com"
                   value={newEmployee.email}
                   onChange={e => setNewEmployee({ ...newEmployee, email: e.target.value })}
                   className="w-full bg-white dark:bg-form-input border border-stroke dark:border-form-strokedark rounded-lg p-2.5 text-black dark:text-white text-xs outline-none focus:border-emerald-500"

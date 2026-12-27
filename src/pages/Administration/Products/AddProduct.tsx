@@ -285,7 +285,7 @@ const AddProduct = () => {
               {isEditMode ? `Edit Product: ${editData.product_name}` : 'Add New Product Master Item'}
             </h3>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-              Select category to automatically load product or tile-specific dimension &amp; packaging fields
+              Select category to automatically load product dimension &amp; packaging fields
             </p>
           </div>
           <button
@@ -302,10 +302,7 @@ const AddProduct = () => {
           validationSchema={productValidationSchema}
           onSubmit={async (values) => {
             setLoading(true);
-            const isTileCategory = String(values.subSubCategory || '')
-              .trim()
-              .toLowerCase()
-              .includes('tile');
+            const isTileCategory = false;
             const computedProfit =
               (Number(values.retailPrice) || 0) +
               (values.itemType === 'service' ? Number(values.serviceCharges) || 0 : 0) -
@@ -621,10 +618,7 @@ const AddProduct = () => {
           }}
         >
           {({ handleChange, values, errors, touched, setFieldValue }) => {
-            const isTileCategory = String(values.subSubCategory || '')
-              .trim()
-              .toLowerCase()
-              .includes('tile');
+            const isTileCategory = false;
 
             // Tile Live Calculations
             const tileH = Number(values.tileHeight) || 0;

@@ -68,7 +68,7 @@ const NAVIGATION_REGISTRY: GlobalSearchItem[] = [
   { id: 'nav-quotes', title: 'Quotations & Estimates', subtitle: 'Draft and print pricing estimates', category: 'Pages', path: '/crm/quotations', icon: <LuFileText /> },
 
   // Inventory & Products
-  { id: 'nav-prods', title: 'Product Catalog & Inventory', subtitle: 'Stock balances, tile sizing & prices', category: 'Pages', path: '/Administration/Products/List', icon: <LuPackage /> },
+  { id: 'nav-prods', title: 'Product Catalog & Inventory', subtitle: 'Stock balances, sizing & prices', category: 'Pages', path: '/Administration/Products/List', icon: <LuPackage /> },
   { id: 'nav-bulk', title: 'Bulk Products Upload', subtitle: 'Upload products via Excel spreadsheet', category: 'Pages', path: '/Administration/Products/Bulk-Upload', icon: <LuPlus /> },
 
   // Contacts & Ledgers

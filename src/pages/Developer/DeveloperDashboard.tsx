@@ -206,8 +206,6 @@ export const PERMISSION_TREE: PermissionNode[] = [
     children: [
       { id: '/Administration/Categories/List', label: 'Categories' },
       { id: '/administration/subcategories', label: 'Sub-Categories' },
-      { id: '/Administration/Surface-Finish', label: 'Brand' },
-      { id: '/administration/tile-dimensions', label: 'Tile Dimensions Matrix' },
       { id: '/Administration/UOM/List', label: 'Units of Measure (UOM)' },
       { id: '/administration/drivers', label: 'Drivers & Fleet Directory' },
       { id: '/company', label: 'Company Profile' },

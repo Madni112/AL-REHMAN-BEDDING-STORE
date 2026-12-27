@@ -86,12 +86,7 @@ const PurchaseStandardItemsTable: React.FC<PurchaseStandardItemsTableProps> = ({
                                 (item.itemName && String(p.product_name || '').toLowerCase() === String(item.itemName || '').toLowerCase())
                               );
                               const rawPcs = Number(matchedProduct?.pieces_per_box ?? matchedProduct?.pcs_per_box ?? matchedProduct?.pieces_per_packing ?? 0);
-                              const isTile = Boolean(
-                                matchedProduct && (
-                                  String(matchedProduct.category || '').toLowerCase().includes('tile') ||
-                                  String(matchedProduct.scenario_name || '').toLowerCase().includes('tile')
-                                ) && (rawPcs > 1 || String(matchedProduct.scenario_name || '').toLowerCase().includes('tile'))
-                              );
+                              const isTile = false;
                               const allowLoose = Boolean(matchedProduct?.allow_loose_sales || isTile);
                               const pcsPerBox = rawPcs > 1 ? rawPcs : 1;
                               const bulkUnitLabel = matchedProduct?.uom || (isTile ? 'Box' : 'Unit');
@@ -144,7 +139,7 @@ const PurchaseStandardItemsTable: React.FC<PurchaseStandardItemsTableProps> = ({
                                   <td className="p-3 relative prod-name-container min-w-[280px]">
                                     {(() => {
                                       const query = (item.itemName || '').toLowerCase().trim();
-                                      const nonTileList = productList.filter(p => !isTileProduct(p));
+                                      const nonTileList = productList;
                                       const filteredProds = nonTileList.filter(p => {
                                         if (!query) return true;
                                         const name = (p.product_name || '').toLowerCase();

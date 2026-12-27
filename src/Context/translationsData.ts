@@ -1342,7 +1342,7 @@ export const TH_TRANSLATIONS: Record<string, string> = {
   'see list': 'فہرست دیکھیں',
   'see logs list': 'لاگز کی فہرست دیکھیں',
   'select a color to preview, then click apply accent color to save changes.': 'پیش نظارہ کے لیے رنگ منتخب کریں، پھر تبدیلیاں محفوظ کرنے کے لیے بٹن دبائیں۔',
-  'select category to automatically load product or tile-specific dimension & packaging fields': 'پروڈکٹ یا ٹائل کے مخصوص فیلڈز لوڈ کرنے کے لیے کیٹیگری منتخب کریں',
+  'select category to automatically load product dimension & packaging fields': 'پروڈکٹ کے مخصوص فیلڈز لوڈ کرنے کے لیے کیٹیگری منتخب کریں',
   'select category...': 'کیٹیگری منتخب کریں...',
   'select city first...': 'پہلے شہر منتخب کریں...',
   'select customer...': 'کسٹمر منتخب کریں...',

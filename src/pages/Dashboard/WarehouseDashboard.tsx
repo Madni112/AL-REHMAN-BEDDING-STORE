@@ -74,7 +74,7 @@ const WarehouseDashboard: React.FC<WarehouseDashboardProps> = ({ initialLocation
       r.includes('admin') ||
       r.includes('owner') ||
       email === 'admin@zoaibalicompany.com' ||
-      email === 'admin@zohaibalicompany.com' ||
+      email === 'admin@alrehmanbedding.com' ||
       email === 'developer@noorhorizontechnologies.com'
     );
   }, [role, userEmail]);

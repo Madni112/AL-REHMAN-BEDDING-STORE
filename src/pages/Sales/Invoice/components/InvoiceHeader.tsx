@@ -472,7 +472,7 @@ export const InvoiceHeader: React.FC<InvoiceHeaderProps> = ({
           </div>
 
           {/* Tile Products Toggle Pill (Only shown if catalog has tiles or tiles already added) */}
-          {(hasTileProducts || Boolean(values.showTileSection) || (values.tileItems && values.tileItems.length > 0)) && (
+          {false && (hasTileProducts || Boolean(values.showTileSection) || (values.tileItems && values.tileItems.length > 0)) && (
             <div
               onClick={() => {
                 const isChecked = !values.showTileSection;
@@ -511,7 +511,7 @@ export const InvoiceHeader: React.FC<InvoiceHeaderProps> = ({
           )}
 
           {/* Return Tile Products Toggle Pill (Only shown if catalog has tiles or return tiles already added) */}
-          {(hasTileProducts || Boolean(values.showTileReturnSection) || (values.tileReturnItems && values.tileReturnItems.length > 0)) && (
+          {false && (hasTileProducts || Boolean(values.showTileReturnSection) || (values.tileReturnItems && values.tileReturnItems.length > 0)) && (
             <div
               onClick={() => {
                 const isChecked = !values.showTileReturnSection;

@@ -58,11 +58,11 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     try {
       const saved = localStorage.getItem('zac_user_role');
       if (saved && (saved.toLowerCase().includes('cloth') || saved.toLowerCase().includes('textile'))) {
-        return 'Tile Retail & Wholesale';
+        return 'Bedding Retail & Wholesale';
       }
-      return saved || 'Tile Retail & Wholesale';
+      return saved || 'Bedding Retail & Wholesale';
     } catch (_) {
-      return 'Tile Retail & Wholesale';
+      return 'Bedding Retail & Wholesale';
     }
   });
   const [tenantId, setTenantId] = useState<string | null>('uzair');
@@ -249,7 +249,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
               userRole = tenantRecord.business_activity;
             }
             if (userRole && (userRole.toLowerCase().includes('cloth') || userRole.toLowerCase().includes('textile'))) {
-              userRole = 'Tile Retail & Wholesale';
+              userRole = 'Bedding Retail & Wholesale';
             }
             if (tenantRecord.name) empName = tenantRecord.name;
             if (Array.isArray(tenantRecord.allowed_modules) && tenantRecord.allowed_modules.length > 0) {
@@ -282,7 +282,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       }
 
       if (userRole && (userRole.toLowerCase().includes('cloth') || userRole.toLowerCase().includes('textile'))) {
-        userRole = 'Tile Retail & Wholesale';
+        userRole = 'Bedding Retail & Wholesale';
       }
 
       setIsAuthenticated(true);
@@ -436,9 +436,9 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     const isMasterDeveloper = Boolean(
       userEmail && (
         userEmail.toLowerCase() === 'developer@noorhorizontechnologies.com' ||
-        userEmail.toLowerCase() === 'admin@jawaidjakwani.com' || userEmail.toLowerCase() === 'admin@uzairjibrancloth.com' ||
-        userEmail.toLowerCase() === 'admin@zohaibalicompany.com' ||
-        userEmail.toLowerCase() === 'admin@zohaibalicompany.com' || userEmail.toLowerCase() === 'arb@nht.com' || userEmail.toLowerCase() === 'uzairjibran@nht.com' ||
+        userEmail.toLowerCase() === 'admin@alrehmanbedding.com' || userEmail.toLowerCase() === 'admin@uzairjibrancloth.com' ||
+        userEmail.toLowerCase() === 'admin@alrehmanbedding.com' ||
+        userEmail.toLowerCase() === 'admin@alrehmanbedding.com' || userEmail.toLowerCase() === 'arb@nht.com' || userEmail.toLowerCase() === 'uzairjibran@nht.com' ||
         userEmail.toLowerCase() === 'admin@nht.com'
       )
     );
@@ -567,9 +567,9 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     const isMasterDeveloper = Boolean(
       userEmail && (
         userEmail.toLowerCase() === 'developer@noorhorizontechnologies.com' ||
-        userEmail.toLowerCase() === 'admin@jawaidjakwani.com' || userEmail.toLowerCase() === 'admin@uzairjibrancloth.com' ||
-        userEmail.toLowerCase() === 'admin@zohaibalicompany.com' ||
-        userEmail.toLowerCase() === 'admin@zohaibalicompany.com' || userEmail.toLowerCase() === 'arb@nht.com' || userEmail.toLowerCase() === 'uzairjibran@nht.com' ||
+        userEmail.toLowerCase() === 'admin@alrehmanbedding.com' || userEmail.toLowerCase() === 'admin@uzairjibrancloth.com' ||
+        userEmail.toLowerCase() === 'admin@alrehmanbedding.com' ||
+        userEmail.toLowerCase() === 'admin@alrehmanbedding.com' || userEmail.toLowerCase() === 'arb@nht.com' || userEmail.toLowerCase() === 'uzairjibran@nht.com' ||
         userEmail.toLowerCase() === 'admin@nht.com'
       )
     );
@@ -591,9 +591,9 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       userEmail &&
       (
         userEmail.toLowerCase() === 'developer@noorhorizontechnologies.com' ||
-        userEmail.toLowerCase() === 'admin@jawaidjakwani.com' || userEmail.toLowerCase() === 'admin@uzairjibrancloth.com' ||
-        userEmail.toLowerCase() === 'admin@zohaibalicompany.com' ||
-        userEmail.toLowerCase() === 'admin@zohaibalicompany.com' || userEmail.toLowerCase() === 'arb@nht.com' || userEmail.toLowerCase() === 'uzairjibran@nht.com' ||
+        userEmail.toLowerCase() === 'admin@alrehmanbedding.com' || userEmail.toLowerCase() === 'admin@uzairjibrancloth.com' ||
+        userEmail.toLowerCase() === 'admin@alrehmanbedding.com' ||
+        userEmail.toLowerCase() === 'admin@alrehmanbedding.com' || userEmail.toLowerCase() === 'arb@nht.com' || userEmail.toLowerCase() === 'uzairjibran@nht.com' ||
         userEmail.toLowerCase() === 'admin@nht.com'
       )
     );

@@ -3325,7 +3325,7 @@ export const ReportVisibilityTab: React.FC<ReportVisibilityTabProps> = ({
                               { date: '18-Nov-2026', ref: 'INV-4401', desc: 'Porcelain Polished Tile 60x120 - Calacatta Gold Extra Glaze Glossy Finish', cat: 'Floor Tiles', qty: '120 Sft', amount: 84000, debit: 84000, credit: 0, balance: 84000 },
                               { date: '17-Nov-2026', ref: 'REC-1204', desc: 'Customer Direct Bank Transfer (Meezan Bank - Main Commercial Branch)', cat: 'Settlement', qty: '—', amount: 50000, debit: 0, credit: 50000, balance: 34000 },
                               { date: '16-Nov-2026', ref: 'INV-4395', desc: 'Ceramic Glazed Wall Tiles 30x60 - Royal Grey Premium Series', cat: 'Wall Tiles', qty: '80 Sft', amount: 48000, debit: 48000, credit: 0, balance: 82000 },
-                              { date: '15-Nov-2026', ref: 'RET-0042', desc: 'Damaged Tile Return Adjustment Credit Note for Corner Breakage', cat: 'Sales Return', qty: '10 Sft', amount: 6000, debit: 0, credit: 6000, balance: 76000 }
+                              { date: '15-Nov-2026', ref: 'RET-0042', desc: 'Damaged Stock Return Adjustment Credit Note', cat: 'Sales Return', qty: '10 Pcs', amount: 6000, debit: 0, credit: 6000, balance: 76000 }
                             ].map((row, idx) => (
                               <tr
                                 key={idx}

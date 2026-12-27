@@ -190,12 +190,6 @@ export const adminRoutes = [
         icon: MdDomain
       },
       {
-        path: '/Administration/Surface-Finish',
-        component: <SurfaceFinish />,
-        label: 'Surface Finishes',
-        icon: MdTexture
-      },
-      {
         path: '/Administration/UOM/List',
         component: <UomManager />,
         label: 'UOMs',

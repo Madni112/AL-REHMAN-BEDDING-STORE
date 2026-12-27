@@ -32,27 +32,6 @@ export const QuotationActionToolbar: React.FC<QuotationActionToolbarProps> = ({
         >
           <span>{showDiscount ? '✓ Discounts' : '+ Discounts'}</span>
         </button>
-
-        {/* Tile Quotation Pill Selector */}
-        <button
-          type="button"
-          onClick={() => {
-            setShowTileSection(prev => {
-              const next = !prev;
-              if (next && tileItemsCount === 0) {
-                onAppendTileRow();
-              }
-              return next;
-            });
-          }}
-          className={`cursor-pointer px-3.5 py-1.5 text-xs font-bold rounded-full transition select-none flex items-center gap-1.5 border shadow-2xs ${
-            showTileSection
-              ? 'bg-[var(--color-primary,#800020)] text-white border-[var(--color-primary,#800020)]'
-              : 'bg-white text-slate-700 border-stroke dark:bg-boxdark dark:text-slate-200 dark:border-strokedark hover:border-[var(--color-primary,#800020)]/50 hover:text-[var(--color-primary,#800020)]'
-          }`}
-        >
-          <span>{showTileSection ? '✓ Tiles Enabled' : '+ Add Tile Quotation'}</span>
-        </button>
       </div>
     </div>
   );

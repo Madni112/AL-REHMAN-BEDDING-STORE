@@ -34,7 +34,7 @@ export const usePOSTerminalState = () => {
     : 'Cashier';
   const displayCashierEmail = loggedInCashier
     ? `${loggedInCashier.name.toLowerCase().replace(/\s+/g, '.')}@pos.local`
-    : userEmail || currentUser?.email || 'cashier@jawaidjakwani.com';
+    : userEmail || currentUser?.email || 'cashier@alrehmanbedding.com';
 
   const [profileDropdownOpen, setProfileDropdownOpen] = useState<boolean>(false);
   const [isPosSettingsModalOpen, setIsPosSettingsModalOpen] = useState<boolean>(false);

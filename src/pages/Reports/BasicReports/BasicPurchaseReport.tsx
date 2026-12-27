@@ -883,7 +883,7 @@ export const BasicPurchaseReport: React.FC = () => {
               </span>
               <span className="text-xs text-gray-400 dark:text-gray-500">•</span>
               <span className="text-xs font-bold text-gray-500 dark:text-gray-400">
-                {businessName || 'Zohaib Ali & Co.'}
+                {businessName || 'AL REHMAN BEDDING STORE'}
               </span>
             </div>
             <h1 className="text-xl md:text-2xl font-black text-black dark:text-white tracking-tight flex items-center gap-2">

@@ -216,7 +216,7 @@ export const PurchaseHeader: React.FC<PurchaseHeaderProps> = ({
           </div>
 
           {/* + Purchase Tiles Toggle (Only shown if catalog has tile products or already has tile items) */}
-          {(hasTileProducts || Boolean(values.showTileSection) || (values.tileItems && values.tileItems.length > 0)) && (
+          {false && (hasTileProducts || Boolean(values.showTileSection) || (values.tileItems && values.tileItems.length > 0)) && (
             <div
               onClick={() => {
                 const nextVal = !values.showTileSection;

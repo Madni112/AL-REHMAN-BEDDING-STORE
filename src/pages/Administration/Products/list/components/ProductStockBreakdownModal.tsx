@@ -149,13 +149,7 @@ export const ProductStockBreakdownModal: React.FC<ProductStockBreakdownModalProp
                         }`}
                       >
                         {(() => {
-                          const _isTile = Boolean(
-                            String(selectedStockBreakdown.uom || '').toLowerCase().includes('box') ||
-                              ((String(selectedStockBreakdown.category || '').toLowerCase().includes('tile') ||
-                                String(selectedStockBreakdown.scenario_name || '').toLowerCase().includes('tile')) &&
-                                (Number(selectedStockBreakdown.pieces_per_box || selectedStockBreakdown.pcs_per_box || 0) > 1 ||
-                                  String(selectedStockBreakdown.scenario_name || '').toLowerCase().includes('tile')))
-                          );
+                          const _isTile = false;
                           const _isLoose = Boolean(
                             selectedStockBreakdown.allow_loose_sales ||
                               Number(selectedStockBreakdown.loose_conversion_ratio || 0) > 1 ||
@@ -190,13 +184,7 @@ export const ProductStockBreakdownModal: React.FC<ProductStockBreakdownModalProp
               </div>
             );
           }
-          const isTile = Boolean(
-            String(selectedStockBreakdown.uom || '').toLowerCase().includes('box') ||
-              ((String(selectedStockBreakdown.category || '').toLowerCase().includes('tile') ||
-                String(selectedStockBreakdown.scenario_name || '').toLowerCase().includes('tile')) &&
-                (Number(selectedStockBreakdown.pieces_per_box || selectedStockBreakdown.pcs_per_box || 0) > 1 ||
-                  String(selectedStockBreakdown.scenario_name || '').toLowerCase().includes('tile')))
-          );
+          const isTile = false;
           const isLoose = Boolean(
             selectedStockBreakdown.allow_loose_sales ||
               Number(selectedStockBreakdown.loose_conversion_ratio || 0) > 1 ||
