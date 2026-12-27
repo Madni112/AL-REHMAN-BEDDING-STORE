@@ -134,35 +134,62 @@ export const DEFAULT_SYSTEM_CONFIG: SystemMasterConfig = {
 
   const LOCAL_STORAGE_KEY = 'erp_system_master_permissions_cache';
   const TENANT_CONFIG_SLUG = '__system_master_config__';
+  const CONFIG_CACHE_TTL_MS = 60_000;
+
+  let cachedSystemConfig: { data: SystemMasterConfig; timestamp: number } | null = null;
+  let inFlightConfigPromise: Promise<SystemMasterConfig> | null = null;
 
   /**
-   * Fetch the master system permissions from Supabase (or fallback to localStorage cache)
+   * Fetch the master system permissions from Supabase (deduplicated + 60s memory cache)
    */
   export const fetchSystemMasterConfig = async (): Promise<SystemMasterConfig> => {
-    try {
-      const { data, error } = await supabase
-        .from('tenants')
-        .select('seller_address')
-        .eq('slug', TENANT_CONFIG_SLUG)
-        .maybeSingle();
-
-      if (!error && data && data.seller_address) {
-        try {
-          const parsed = JSON.parse(data.seller_address);
-          const merged: SystemMasterConfig = {
-            ...DEFAULT_SYSTEM_CONFIG,
-            ...parsed,
-          };
-          return merged;
-        } catch (parseErr) {
-          console.warn('Failed to parse system master permissions from cloud:', parseErr);
-        }
-      }
-    } catch (err) {
-      console.warn('Error fetching system permissions from Supabase:', err);
+    if (cachedSystemConfig && Date.now() - cachedSystemConfig.timestamp < CONFIG_CACHE_TTL_MS) {
+      return cachedSystemConfig.data;
     }
 
-    return { ...DEFAULT_SYSTEM_CONFIG };
+    if (inFlightConfigPromise) {
+      return inFlightConfigPromise;
+    }
+
+    inFlightConfigPromise = (async (): Promise<SystemMasterConfig> => {
+      try {
+        const { data, error } = await supabase
+          .from('tenants')
+          .select('seller_address')
+          .eq('slug', TENANT_CONFIG_SLUG)
+          .maybeSingle();
+
+        if (error) {
+          throw error;
+        }
+
+        if (data && data.seller_address) {
+          try {
+            const parsed = JSON.parse(data.seller_address);
+            const merged: SystemMasterConfig = {
+              ...DEFAULT_SYSTEM_CONFIG,
+              ...parsed,
+            };
+            cachedSystemConfig = { data: merged, timestamp: Date.now() };
+            return merged;
+          } catch (parseErr) {
+            console.warn('Failed to parse system master permissions from cloud:', parseErr);
+          }
+        }
+
+        const fallback = { ...DEFAULT_SYSTEM_CONFIG };
+        cachedSystemConfig = { data: fallback, timestamp: Date.now() };
+        return fallback;
+      } catch (err) {
+        console.warn('Error fetching system permissions from Supabase:', err);
+        cachedSystemConfig = null;
+        return { ...DEFAULT_SYSTEM_CONFIG };
+      } finally {
+        inFlightConfigPromise = null;
+      }
+    })();
+
+    return inFlightConfigPromise;
 };
 
 /**
@@ -185,6 +212,9 @@ export const saveSystemMasterConfig = async (
       .upsert([payload], { onConflict: 'slug' });
 
     if (error) throw error;
+
+    cachedSystemConfig = null;
+    inFlightConfigPromise = null;
 
     window.dispatchEvent(new CustomEvent('erp_system_permissions_updated', { detail: config }));
     return { success: true };
