@@ -65,7 +65,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       return 'Bedding Retail & Wholesale';
     }
   });
-  const [tenantId, setTenantId] = useState<string | null>('uzair');
+  const [tenantId, setTenantId] = useState<string | null>('arb-admin');
   const [businessName, setBusinessName] = useState<string | null>('AL REHMAN BEDDING STORE');
   const [userEmail, setUserEmail] = useState<string | null>(() => {
     try {
@@ -157,6 +157,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         setIsAuthenticated(true);
         setRole('Super Admin');
         setUserName('Admin');
+        setAllowedModules(['all']);
         setLoading(false);
         return;
       }
@@ -234,15 +235,29 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       let locId: string | number | null = null;
       let locName: string | null = null;
       let empName: string | null = metadata.name || appMetadata.name || null;
+      let resolvedTenantSlug: string = 'arb-admin';
 
-      // 1. Try to fetch live permissions and role from tenants table by email
+      // 1. Try to fetch live permissions and role from tenants table by email (with 4s timeout so sidebar never hangs)
       try {
         if (email) {
-          const { data: tenantRecord } = await supabase
+          const tenantLookup = supabase
             .from('tenants')
             .select('slug, business_activity, allowed_modules, allowed_settings, name, location_id')
             .ilike('email', email)
             .maybeSingle();
+
+          const timeoutPromise = new Promise<{ data: null; error: Error }>((resolve) =>
+            setTimeout(() => resolve({ data: null, error: new Error('Tenant lookup timeout') }), 4000)
+          );
+
+          const { data: tenantRecord, error: tenantErr } = await Promise.race([
+            tenantLookup,
+            timeoutPromise,
+          ]);
+
+          if (tenantErr) {
+            console.warn('Auth live tenant lookup warning:', tenantErr.message);
+          }
 
           if (tenantRecord) {
             if (tenantRecord.business_activity) {
@@ -268,7 +283,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
               if (locData) locName = locData.name;
             }
             if (tenantRecord.slug) {
-              setTenantId(tenantRecord.slug);
+              resolvedTenantSlug = tenantRecord.slug;
             }
           }
         }
@@ -289,7 +304,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       setCurrentUser(session.user);
       setUserEmail(email || null);
       setRole(userRole);
-      setTenantId('uzair');
+      setTenantId(resolvedTenantSlug);
       setBusinessName('AL REHMAN BEDDING STORE');
       setAllowedModules(userPermissions);
       setUserLocationId(locId);
