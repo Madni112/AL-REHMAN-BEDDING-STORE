@@ -25,6 +25,8 @@ export const parseProductMatrix = (
 
   const headerKeywords = [
     'CODE',
+    'PRODUCT TITLE',
+    'PRODUCT TITLE *',
     'DESCRIPTION',
     'ITEM CODE',
     'PRODUCT NAME',
@@ -79,7 +81,7 @@ export const parseProductMatrix = (
       rowObj['CODE'] || rowObj['ITEM CODE'] || rowObj['ITEM_CODE'] || rowObj['ITEM SR NO'] || rowObj['SKU'] || ''
     ).trim();
     const checkName = String(
-      rowObj['DESCRIPTION'] || rowObj['PRODUCT NAME'] || rowObj['PRODUCT_NAME'] || rowObj['NAME'] || ''
+      rowObj['PRODUCT TITLE *'] || rowObj['PRODUCT TITLE'] || rowObj['PRODUCT_TITLE'] || rowObj['DESCRIPTION'] || rowObj['PRODUCT NAME'] || rowObj['PRODUCT_NAME'] || rowObj['NAME'] || ''
     ).trim();
     if (!checkCode && !checkName) {
       return;
@@ -111,7 +113,7 @@ export const parseProductMatrix = (
       row['CODE'] || row['ITEM CODE'] || row['ITEM_CODE'] || row['ITEM SR NO'] || row['SKU'] || ''
     );
     const rawName = String(
-      row['DESCRIPTION'] || row['PRODUCT NAME'] || row['PRODUCT_NAME'] || row['NAME'] || ''
+      row['PRODUCT TITLE *'] || row['PRODUCT TITLE'] || row['PRODUCT_TITLE'] || row['DESCRIPTION'] || row['PRODUCT NAME'] || row['PRODUCT_NAME'] || row['NAME'] || ''
     );
 
     const cleanCode = rawCode.replace(suffixRegex, '').trim();
@@ -181,16 +183,16 @@ export const parseProductMatrix = (
 
     if (!cleanName) {
       status = 'invalid';
-      statusReason = 'Missing product description / name';
+      statusReason = 'Missing product title / name';
     } else if (fileSeenComposite.has(compositeKey)) {
       status = 'duplicate_in_file';
       matchedFileRowIndex = fileSeenComposite.get(compositeKey);
-      statusReason = `Duplicate: Both Code ("${cleanCode || 'None'}") and Description match Row #${matchedFileRowIndex} in this file`;
+      statusReason = `Duplicate: Both Code ("${cleanCode || 'None'}") and Product Title match Row #${matchedFileRowIndex} in this file`;
     } else if (dbByComposite.has(compositeKey)) {
       const matched = dbByComposite.get(compositeKey);
       status = 'duplicate_in_db';
       matchedDbProduct = matched;
-      statusReason = `Already in Database: Both Code and Description match "${matched.product_name}" (DB ID #${matched.id})`;
+      statusReason = `Already in Database: Both Code and Product Title match "${matched.product_name}" (DB ID #${matched.id})`;
     }
 
     if (status !== 'duplicate_in_file' && status !== 'invalid') {

@@ -25,7 +25,7 @@ export const BulkUploadDropzone: React.FC<BulkUploadDropzoneProps> = ({
 }) => {
   const supportedColumns = [
     'CODE',
-    'DESCRIPTION',
+    'PRODUCT TITLE *',
     'PARENT CATEGORY',
     'SUB CATEGORY',
     'CATEGORY',
@@ -90,7 +90,7 @@ export const BulkUploadDropzone: React.FC<BulkUploadDropzoneProps> = ({
           </div>
           <ul className={`list-disc list-inside space-y-0.5 text-[10px] text-slate-600 dark:text-slate-300 ${isRTL ? 'pr-1' : 'pl-1'}`}>
             <li>{isRTL ? <>لوز سیلز کے لیے <strong>Allow Loose Sales (Yes/No)</strong>، <strong>Loose / Secondary UOM</strong> اور <strong>Loose Conversion Ratio</strong> استعمال کریں۔</> : <>For pack/set items sold loose, fill <strong>Allow Loose Sales (Yes/No)</strong>, <strong>Loose / Secondary UOM</strong>, and <strong>Loose Conversion Ratio</strong>.</>}</li>
-            <li>{isRTL ? <>ڈپلیکیٹ پروٹیکشن: ڈپلیکیٹ تب متحرک ہوتا ہے جب <strong>کوڈ اور نام دونوں ایک جیسے ہوں</strong>۔</> : <>2-Layer Duplicate Protection: Duplicate is triggered only if <strong>both Code AND Description match</strong>.</>}</li>
+            <li>{isRTL ? <>ڈپلیکیٹ پروٹیکشن: ڈپلیکیٹ تب متحرک ہوتا ہے جب <strong>کوڈ اور نام دونوں ایک جیسے ہوں</strong>۔</> : <>2-Layer Duplicate Protection: Duplicate is triggered only if <strong>both Code AND Product Title match</strong>.</>}</li>
           </ul>
         </div>
 

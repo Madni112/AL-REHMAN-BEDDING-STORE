@@ -91,7 +91,7 @@ export const InvoiceStandardItemsTable: React.FC<InvoiceStandardItemsTableProps>
                 <thead className="bg-gray-100 dark:bg-meta-4 text-[10px] font-black uppercase text-black dark:text-white border-b">
                   <tr>
                     <th className="p-2 w-8 text-center">S#</th>
-                    <th className="p-2 min-w-[160px]">Product (Name / Code)</th>
+                    <th className="p-2 min-w-[160px]">Product Title / Code</th>
                     <th className="p-2 w-36">Warehouse Zone Source</th>
                     <th className="p-2 w-24 text-center bg-emerald-50/50 dark:bg-emerald-950/20 text-emerald-700 dark:text-emerald-400 font-bold">Available Stock</th>
                     <th className="p-2 w-32 text-center">Qty (UOM)</th>
@@ -251,7 +251,7 @@ export const InvoiceStandardItemsTable: React.FC<InvoiceStandardItemsTableProps>
                                       handleProductSelectionWithWH(matched, idx, values.dispatchWarehouse, setFieldValue, item);
                                     }
                                   }}
-                                  placeholder="Search Description..."
+                                  placeholder="Search Product Title..."
                                   className="w-full bg-white dark:bg-boxdark font-bold border border-stroke dark:border-strokedark rounded p-2 pr-7 outline-none text-xs text-black dark:text-white focus:border-primary shadow-sm"
                                 />
 

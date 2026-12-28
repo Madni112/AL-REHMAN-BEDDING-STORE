@@ -57,7 +57,7 @@ const PurchaseStandardItemsTable: React.FC<PurchaseStandardItemsTableProps> = ({
                       <thead>
                         <tr className="bg-gray-100 dark:bg-meta-4 text-[10px] font-black uppercase tracking-wider text-black dark:text-white border-b border-stroke dark:border-strokedark">
                           <th className="p-2.5 w-8 text-center">S#</th>
-                          <th className="p-2.5 min-w-[160px]">Product Code / Description</th>
+                          <th className="p-2.5 min-w-[160px]">Product Title / Code</th>
                           <th className="p-2.5 w-36">Destination Warehouse</th>
                           <th className="p-2.5 min-w-[160px] text-center">Arrived Qty (Boxes / Pcs / Sq.m)</th>
                           <th className="p-2.5 w-28 text-right">Cost Price (PKR)</th>
@@ -188,7 +188,7 @@ const PurchaseStandardItemsTable: React.FC<PurchaseStandardItemsTableProps> = ({
                                                 handleProductSelection(matched);
                                               }
                                             }}
-                                            placeholder="Search by code or product description..."
+                                            placeholder="Search by code or product title..."
                                             className="w-full bg-white dark:bg-boxdark font-bold border border-stroke dark:border-strokedark rounded p-1.5 outline-none text-xs text-black dark:text-white focus:border-primary shadow-xs"
                                           />
 

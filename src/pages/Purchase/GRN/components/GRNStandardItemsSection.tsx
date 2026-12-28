@@ -34,7 +34,7 @@ export const GRNStandardItemsSection: React.FC<GRNStandardItemsSectionProps> = (
         <thead>
           <tr className="bg-gray-100 dark:bg-meta-4 text-[10px] font-black uppercase tracking-wider text-black dark:text-white border-b border-stroke dark:border-strokedark">
             <th className="p-3 w-10 text-center">S#</th>
-            <th className="p-3 w-80 min-w-[280px]">Product Code / Description</th>
+            <th className="p-3 w-80 min-w-[280px]">Product Title / Code</th>
             <th className="p-3 w-56">Receiving Warehouse</th>
             <th className="p-3 w-36 text-right">Quantity</th>
             <th className="p-3 w-24 text-center">UOM</th>
@@ -106,7 +106,7 @@ export const GRNStandardItemsSection: React.FC<GRNStandardItemsSectionProps> = (
                                 setOpenDropdownRowIndex(null);
                               }
                             }}
-                            placeholder="Search by code or product description..."
+                            placeholder="Search by code or product title..."
                             className={`w-full rounded border p-2 bg-transparent font-bold outline-none focus:border-primary ${
                               touched.items?.[idx]?.itemName && (errors.items as any)?.[idx]?.itemName
                                 ? 'border-red-500'

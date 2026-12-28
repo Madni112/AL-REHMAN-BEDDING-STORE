@@ -282,7 +282,7 @@ export const downloadProductTemplate = () => {
   const sampleData = [
     {
       'CODE': 'BED-KS-001',
-      'DESCRIPTION': 'Royal Cotton King Size Bedsheet Set (4 Pcs)',
+      'PRODUCT TITLE *': 'Royal Cotton King Size Bedsheet Set (4 Pcs)',
       'PARENT CATEGORY': 'Bedding',
       'SUB CATEGORY': 'Bedsheets',
       'CATEGORY': 'King Size',
@@ -297,7 +297,7 @@ export const downloadProductTemplate = () => {
     },
     {
       'CODE': 'QLT-DB-002',
-      'DESCRIPTION': 'Luxury Microfiber Double Quilt / Comforter',
+      'PRODUCT TITLE *': 'Luxury Microfiber Double Quilt / Comforter',
       'PARENT CATEGORY': 'Bedding',
       'SUB CATEGORY': 'Quilts & Comforters',
       'CATEGORY': 'Double',
@@ -312,7 +312,7 @@ export const downloadProductTemplate = () => {
     },
     {
       'CODE': 'PLW-STD-003',
-      'DESCRIPTION': 'Soft Hollow Fiber Pillow Pack (2 Pcs)',
+      'PRODUCT TITLE *': 'Soft Hollow Fiber Pillow Pack (2 Pcs)',
       'PARENT CATEGORY': 'Bedding',
       'SUB CATEGORY': 'Pillows',
       'CATEGORY': 'Standard',
@@ -327,7 +327,7 @@ export const downloadProductTemplate = () => {
     },
     {
       'CODE': 'FAB-CTN-004',
-      'DESCRIPTION': 'Printed Cotton Satin Fabric Roll',
+      'PRODUCT TITLE *': 'Printed Cotton Satin Fabric Roll',
       'PARENT CATEGORY': 'Home Textile',
       'SUB CATEGORY': 'Fabrics',
       'CATEGORY': 'Cotton Satin',
