@@ -802,10 +802,10 @@ export const ThemeTab: React.FC<ThemeTabProps> = ({ isRTL = false }) => {
       }
     }
 
-    applySidebarColor(hexToApply);
-    setAppliedSidebarColor(hexToApply);
-    setSelectedSidebarColor(hexToApply);
-    setCustomSidebarHex(hexToApply.replace('#', ''));
+    const { safeColor } = applySidebarColor(hexToApply);
+    setAppliedSidebarColor(safeColor);
+    setSelectedSidebarColor(safeColor);
+    setCustomSidebarHex(safeColor.replace('#', ''));
     setSidebarAppliedRecently(true);
     triggerFeedbackSound('success');
     toast.success('Sidebar color applied successfully!');
@@ -1058,7 +1058,9 @@ export const ThemeTab: React.FC<ThemeTabProps> = ({ isRTL = false }) => {
                     const sidebarBg = isStudioPreviewing ? studioDraftBg : activeBg;
                     const isLight = isBackgroundLight(sidebarBg);
 
-                    const sidebarTextColor = isLight ? '#0F172A' : '#FFFFFF';
+                    const sidebarTextColor = getSafeSidebarColor(
+                      sidebarActiveConfigTab === 'colors' ? selectedSidebarColor : appliedSidebarColor
+                    ).safeColor;
                     const sidebarSubTextColor = isLight ? '#64748B' : '#94A3B8';
                     const sidebarBorderColor = isLight ? '#E2E8F0' : '#1E293B';
 
@@ -1082,7 +1084,7 @@ export const ThemeTab: React.FC<ThemeTabProps> = ({ isRTL = false }) => {
                           }}
                           style={{
                             background: sidebarBg,
-                            color: isLight ? '#0F172A' : '#FFFFFF',
+                            color: sidebarTextColor,
                             borderColor: sidebarBorderColor,
                           }}
                           className={`transition-all duration-300 flex flex-col justify-between shrink-0 select-none h-full overflow-visible z-20 ${

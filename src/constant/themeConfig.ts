@@ -884,15 +884,15 @@ export function getSafeSidebarColor(hexColor: string, isDarkMode?: boolean): { s
     const g = parseInt(cleanHex.substring(2, 4), 16);
     const b = parseInt(cleanHex.substring(4, 6), 16);
     const luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
-    // Block dark/black unreadable font colors on dark background (including #0F172A lum 0.089, #1E293B lum 0.16)
-    if (luminance < 0.45) {
+    // Block near-black unreadable font colors on dark background (e.g. #0F172A, #1E293B, #000000)
+    if (luminance < 0.22) {
       return { safeColor: '#FFFFFF', wasAdjusted: true };
     }
     return { safeColor: `#${cleanHex}`, wasAdjusted: false };
   }
 
   // If sidebar is LIGHT background (#FFFFFF or light):
-  // Block white-on-white and light text:
+  // Block near-white unreadable colors (e.g. #FFFFFF, #F8FAFC, #F1F5F9) while allowing all visible colors:
   if (cleanHex.toUpperCase() === 'FFFFFF') {
     return { safeColor: '#0F172A', wasAdjusted: true };
   }
@@ -902,7 +902,7 @@ export function getSafeSidebarColor(hexColor: string, isDarkMode?: boolean): { s
   const b = parseInt(cleanHex.substring(4, 6), 16);
   const luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
 
-  if (luminance >= 0.55) {
+  if (luminance >= 0.88) {
     return { safeColor: '#0F172A', wasAdjusted: true };
   }
 
@@ -934,8 +934,9 @@ export function applySidebarColor(hexColor: string, isDarkMode?: boolean): { saf
   const prevColor = typeof window !== 'undefined' ? localStorage.getItem('uzair_jibran_sidebar_color') : null;
 
   const { safeColor, wasAdjusted } = getSafeSidebarColor(hexColor, isDarkMode);
+  const normalizedRaw = hexColor.startsWith('#') ? hexColor : `#${hexColor}`;
   try {
-    localStorage.setItem('uzair_jibran_sidebar_raw_color', safeColor);
+    localStorage.setItem('uzair_jibran_sidebar_raw_color', normalizedRaw);
     localStorage.setItem('uzair_jibran_sidebar_color', safeColor);
     if (typeof window !== 'undefined') {
       window.dispatchEvent(new Event('uzair_jibran_sidebar_color_changed'));
