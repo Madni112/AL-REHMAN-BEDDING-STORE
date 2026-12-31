@@ -151,17 +151,62 @@ export const CURATED_THEME_SUITES: CuratedThemeSuite[] = [
   },
 ];
 
-export function getSidebarThemeMode(): SidebarThemeMode {
+export const SIDEBAR_EXPLICIT_OVERRIDE_KEY = 'nht_sidebar_explicit_override';
+
+export function hasExplicitSidebarOverride(): boolean {
+  if (typeof window === 'undefined') return false;
+  return localStorage.getItem(SIDEBAR_EXPLICIT_OVERRIDE_KEY) === 'true';
+}
+
+export function setExplicitSidebarOverride(enabled: boolean) {
+  if (typeof window !== 'undefined') {
+    if (enabled) {
+      localStorage.setItem(SIDEBAR_EXPLICIT_OVERRIDE_KEY, 'true');
+    } else {
+      localStorage.removeItem(SIDEBAR_EXPLICIT_OVERRIDE_KEY);
+    }
+  }
+}
+
+export function getThemeDefaultSidebarMode(isDarkMode?: boolean): SidebarThemeMode {
+  const inDark = typeof isDarkMode === 'boolean' ? isDarkMode : isDarkModeActive();
+  const preset = getMasterThemePreset();
+  if (preset === 'nht-2') {
+    return 'charcoal';
+  }
+  if (preset === 'nht-1') {
+    return 'dark';
+  }
+  // NHT Theme 3 & Custom inherit active workspace Light / Dark mode
+  return inDark ? 'dark' : 'light';
+}
+
+export function resetSidebarToThemeDefault() {
+  if (typeof window === 'undefined') return;
+  localStorage.removeItem(SIDEBAR_EXPLICIT_OVERRIDE_KEY);
+  localStorage.removeItem('jakwani_sidebar_custom_bg');
+  localStorage.removeItem('jakwani_sidebar_theme_mode');
+  localStorage.removeItem('uzair_jibran_sidebar_theme_mode');
+  localStorage.removeItem('uzair_jibran_sidebar_color');
+  localStorage.removeItem('uzair_jibran_sidebar_raw_color');
+  window.dispatchEvent(new Event('jakwani_sidebar_theme_changed'));
+  window.dispatchEvent(new Event('uzair_jibran_sidebar_color_changed'));
+  window.dispatchEvent(new Event('jakwani_master_theme_preset_changed'));
+}
+
+export function getSidebarThemeMode(isDarkMode?: boolean): SidebarThemeMode {
   if (typeof window === 'undefined') return 'light';
-  const customBg = localStorage.getItem('jakwani_sidebar_custom_bg');
-  if (customBg) {
-    return isBackgroundLight(customBg) ? 'light' : 'dark';
+  if (hasExplicitSidebarOverride()) {
+    const customBg = localStorage.getItem('jakwani_sidebar_custom_bg');
+    if (customBg) {
+      return isBackgroundLight(customBg) ? 'light' : 'dark';
+    }
+    const stored = localStorage.getItem('jakwani_sidebar_theme_mode') || localStorage.getItem('uzair_jibran_sidebar_theme_mode');
+    if (stored && ['light', 'dark', 'navy', 'emerald', 'charcoal'].includes(stored)) {
+      return stored as SidebarThemeMode;
+    }
   }
-  const stored = localStorage.getItem('jakwani_sidebar_theme_mode') || localStorage.getItem('uzair_jibran_sidebar_theme_mode');
-  if (stored && ['light', 'dark', 'navy', 'emerald', 'charcoal'].includes(stored)) {
-    return stored as SidebarThemeMode;
-  }
-  return getMasterThemePreset() === 'nht-3' ? 'light' : 'dark';
+  return getThemeDefaultSidebarMode(isDarkMode);
 }
 
 export function setSidebarThemeMode(mode: SidebarThemeMode) {
@@ -195,13 +240,13 @@ export function isBackgroundLight(bgCss?: string): boolean {
 }
 
 export function isSidebarBackgroundLight(isDarkMode?: boolean): boolean {
-  if (typeof window !== 'undefined') {
+  if (typeof window !== 'undefined' && hasExplicitSidebarOverride()) {
     const customBg = localStorage.getItem('jakwani_sidebar_custom_bg');
     if (customBg) {
       return isBackgroundLight(customBg);
     }
   }
-  const mode = getSidebarThemeMode();
+  const mode = getSidebarThemeMode(isDarkMode);
   return mode === 'light';
 }
 

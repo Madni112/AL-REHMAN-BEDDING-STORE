@@ -47,6 +47,10 @@ import {
   SidebarThemeMode,
   getSidebarThemeMode,
   setSidebarThemeMode,
+  getThemeDefaultSidebarMode,
+  hasExplicitSidebarOverride,
+  setExplicitSidebarOverride,
+  resetSidebarToThemeDefault,
   CuratedThemeSuite,
   applyThemeSuite,
   getActiveThemeSuiteId,
@@ -485,18 +489,20 @@ export const ThemeTab: React.FC<ThemeTabProps> = ({ isRTL = false }) => {
       setFooterDesignMode('theme-3');
       setFooterDesign('theme-3');
 
-      // Clean Light Sidebar + Navbar
-      setSidebarThemeMode('light');
-      setSidebarThemeModeState('light');
-      localStorage.setItem('jakwani_sidebar_custom_bg', '#FFFFFF');
-      setSidebarCustomBg('#FFFFFF');
+      // Inherit workspace Light/Dark mode cleanly
+      setExplicitSidebarOverride(false);
+      localStorage.removeItem('jakwani_sidebar_custom_bg');
+      setSidebarCustomBg('');
+      const defaultMode = isDarkModeActive() ? 'dark' : 'light';
+      setSidebarThemeMode(defaultMode);
+      setSidebarThemeModeState(defaultMode);
 
       applyAccentColor('#4F46E5');
       setSelectedAccentColor('#4F46E5');
       setAppliedAccentColor('#4F46E5');
       setCustomAccentHex('4F46E5');
 
-      const safe = getSafeSidebarColor('#1E293B');
+      const safe = getSafeSidebarColor(defaultMode === 'light' ? '#1E293B' : '#FFFFFF');
       setSelectedSidebarColor(safe.safeColor);
       setAppliedSidebarColor(safe.safeColor);
       applySidebarColor(safe.safeColor);
@@ -536,6 +542,7 @@ export const ThemeTab: React.FC<ThemeTabProps> = ({ isRTL = false }) => {
       setAppliedAccentColor('#4F46E5');
       setCustomAccentHex('4F46E5');
 
+      setExplicitSidebarOverride(false);
       setSidebarThemeMode('dark');
       setSidebarThemeModeState('dark');
       localStorage.removeItem('jakwani_sidebar_custom_bg');
@@ -581,10 +588,11 @@ export const ThemeTab: React.FC<ThemeTabProps> = ({ isRTL = false }) => {
       setAppliedAccentColor('#800020');
       setCustomAccentHex('800020');
 
+      setExplicitSidebarOverride(false);
       setSidebarThemeMode('charcoal');
       setSidebarThemeModeState('charcoal');
-      localStorage.setItem('jakwani_sidebar_custom_bg', '#1A1A1A');
-      setSidebarCustomBg('#1A1A1A');
+      localStorage.removeItem('jakwani_sidebar_custom_bg');
+      setSidebarCustomBg('');
 
       const safe = getSafeSidebarColor('#FFFFFF');
       setSelectedSidebarColor(safe.safeColor);
@@ -609,6 +617,7 @@ export const ThemeTab: React.FC<ThemeTabProps> = ({ isRTL = false }) => {
 
   const applyCustomSidebarBg = (bgCss: string, themeName?: string) => {
     markAsCustom();
+    setExplicitSidebarOverride(true);
     setSidebarCustomBg(bgCss);
     localStorage.setItem('jakwani_sidebar_custom_bg', bgCss);
 
@@ -704,6 +713,7 @@ export const ThemeTab: React.FC<ThemeTabProps> = ({ isRTL = false }) => {
 
   const handleSidebarThemeChange = (mode: SidebarThemeMode) => {
     markAsCustom();
+    setExplicitSidebarOverride(true);
     setSidebarCustomBg('');
     localStorage.removeItem('jakwani_sidebar_custom_bg');
     setSidebarThemeMode(mode);
@@ -2091,10 +2101,33 @@ export const ThemeTab: React.FC<ThemeTabProps> = ({ isRTL = false }) => {
                                       {isRTL ? "12 کیوریٹڈ تھیمز، یا کسٹم لینیئر گریڈینٹ بنا کر محفوظ کریں۔" : "Choose from 12 curated themes, or craft and save your own custom gradients."}
                                     </p>
                                   </div>
-                                  <div className="flex items-center gap-2">
+                                  <div className="flex items-center gap-2 flex-wrap">
                                     <span className="text-xs font-mono font-bold px-3 py-1 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 uppercase">
-                                      {sidebarCustomBg ? 'Custom Theme' : `Preset: ${sidebarThemeMode}`}
+                                      {hasExplicitSidebarOverride()
+                                        ? (sidebarCustomBg ? 'Custom Override' : `Override: ${sidebarThemeMode}`)
+                                        : `Inheriting Theme (${sidebarThemeMode})`}
                                     </span>
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        resetSidebarToThemeDefault();
+                                        const inherited = getThemeDefaultSidebarMode();
+                                        setSidebarCustomBg('');
+                                        setSidebarThemeModeState(inherited);
+                                        const safe = getSafeSidebarColor(inherited === 'light' ? '#0F172A' : '#FFFFFF');
+                                        setSelectedSidebarColor(safe.safeColor);
+                                        setAppliedSidebarColor(safe.safeColor);
+                                        setCustomSidebarHex(safe.safeColor.replace('#', ''));
+                                        triggerFeedbackSound('success');
+                                        toast.success(
+                                          isRTL ? 'سائیڈبار تھیم ڈیفالٹ پر بحال ہو گئی' : 'Sidebar reset to active theme default!',
+                                          { id: 'sidebar-theme-toast' }
+                                        );
+                                      }}
+                                      className="text-xs font-bold px-3 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 transition cursor-pointer"
+                                    >
+                                      {isRTL ? 'تھیم ڈیفالٹ پر بحال کریں' : 'Reset Sidebar to Theme Default'}
+                                    </button>
                                   </div>
                                 </div>
 
