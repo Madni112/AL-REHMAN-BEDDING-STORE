@@ -27,8 +27,9 @@ import { useAuth } from '../Context/Auth';
  * Universal Route Guard for all ERP Sub-pages (Single Business System)
  */
 const AppRouteGuard: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const { isAuthenticated, loading } = useAuth();
-  const { pathname, search, hash } = useLocation();
+  const { isAuthenticated, loading, tenantId } = useAuth();
+  const location = useLocation();
+  const { pathname, search, hash } = location;
 
   if (loading) {
     return <Loader />;
@@ -40,10 +41,16 @@ const AppRouteGuard: React.FC<{ children: React.ReactNode }> = ({ children }) =>
 
   const segments = pathname.split('/').filter(Boolean);
 
-  // 1. Single-business rule: Strip any legacy tenant prefix (e.g. /uzair/..., /tenant=...)
+  // 1. Single-business rule: Strip any legacy or active tenant prefix (e.g. /uzair/..., /arb-admin/..., /tenant=...)
   if (segments.length > 0) {
     const first = segments[0].toLowerCase();
-    const isTenantSegment = first === 'uzair' || first.startsWith('tenant=') || first.startsWith('tenant-');
+    const activeTenantSlug = String(tenantId || '').trim().toLowerCase();
+    const isTenantSegment =
+      first === 'uzair' ||
+      first === 'arb-admin' ||
+      (Boolean(activeTenantSlug) && first === activeTenantSlug) ||
+      first.startsWith('tenant=') ||
+      first.startsWith('tenant-');
     if (isTenantSegment) {
       const rest = segments.slice(1).join('/');
       const cleanPath = rest ? `/${rest}` : '/dashboard';
@@ -65,15 +72,15 @@ const AppRouteGuard: React.FC<{ children: React.ReactNode }> = ({ children }) =>
  * Strips legacy tenant prefixes from URLs and redirects to canonical paths
  */
 const LegacyTenantRedirect: React.FC = () => {
-  const { pathname, search, hash } = useLocation();
+  const { pathname, search, hash, state } = useLocation();
   const segments = pathname.split('/').filter(Boolean);
   const cleanPath = segments.length > 1 ? `/${segments.slice(1).join('/')}` : '/dashboard';
-  return <Navigate to={`${cleanPath}${search}${hash}`} replace />;
+  return <Navigate to={`${cleanPath}${search}${hash}`} replace state={state} />;
 };
 
 function Navigation() {
   const { pathname } = useLocation();
-  const { isAuthenticated, getRoleBasedRoutes, loading: authLoading } = useAuth();
+  const { isAuthenticated, getRoleBasedRoutes, loading: authLoading, tenantId } = useAuth();
 
   const roleRoutes = getRoleBasedRoutes();
 
@@ -318,6 +325,14 @@ function Navigation() {
       <Route path="/uzair/login" element={<Navigate to="/signin" replace />} />
       <Route path="/uzair/settings" element={<Navigate to="/settings" replace />} />
       <Route path="/uzair/*" element={<LegacyTenantRedirect />} />
+      <Route path="/arb-admin" element={<Navigate to="/dashboard" replace />} />
+      <Route path="/arb-admin/*" element={<LegacyTenantRedirect />} />
+      {tenantId && tenantId !== 'uzair' && tenantId !== 'arb-admin' && (
+        <>
+          <Route path={`/${tenantId}`} element={<Navigate to="/dashboard" replace />} />
+          <Route path={`/${tenantId}/*`} element={<LegacyTenantRedirect />} />
+        </>
+      )}
       <Route path="/tenant=:slug/*" element={<LegacyTenantRedirect />} />
       <Route path="/tenant=:slug" element={<Navigate to="/dashboard" replace />} />
       <Route path="/tenant-:slug/*" element={<LegacyTenantRedirect />} />
